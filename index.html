@@ -267,13 +267,20 @@ function buildSniper(g){
  C(g,.008,.22,M.metal,.02,-.09,-.42);C(g,.008,.22,M.metal,-.02,-.09,-.42);
  B(g,.07,.13,.36,M.olive,0,-.04,.38);B(g,.06,.04,.16,M.poly,0,.04,.34);B(g,.075,.15,.02,M.poly,0,-.05,.57);
  B(g,.055,.14,.07,M.poly,0,-.12,.15,.35);trig(g,-.05,.07);
- const sc=G(g,0,.14,0);C(sc,.03,.38,M.dark,0,0,0);C(sc,.03,.1,M.dark,0,0,-.23,.05);C(sc,.04,.08,M.dark,0,0,.22,.03);
+ const sc=G(g,0,.108,0);C(sc,.03,.38,M.dark,0,0,0);C(sc,.03,.1,M.dark,0,0,-.23,.05);C(sc,.04,.08,M.dark,0,0,.22,.03);
  C(sc,.046,.004,M.lens,0,0,-.281);B(sc,.032,.03,.032,M.dark,0,.04,0);B(sc,.03,.032,.032,M.dark,.04,0,0);
- B(g,.06,.06,.025,M.dark,0,.1,-.09);B(g,.06,.06,.025,M.dark,0,.1,.09);
+ // scope rings: clamp base on the rail -> post -> ring around the tube
+ for(const z of[-.09,.09]){
+  B(g,.052,.026,.03,M.dark,0,.064,z);B(g,.008,.026,.03,M.dark,.027,.052,z);B(g,.008,.026,.03,M.dark,-.027,.052,z);
+  B(g,.012,.01,.012,M.steel||M.metal,.033,.054,z);
+  const rg=new THREE.Mesh(new THREE.TorusGeometry(.034,.0065,8,24),M.dark);rg.position.set(0,.108,z);g.add(rg);
+  B(g,.084,.01,.024,M.dark,0,.108,z);
+  B(g,.016,.006,.02,M.dark,0,.146,z);B(g,.006,.006,.006,M.metal,.012,.144,z+.006);B(g,.006,.006,.006,M.metal,-.012,.144,z-.006);
+ }
  const mag=G(g,0,-.07,-.02);B(mag,.055,.09,.1,M.dark,0,-.03,0);
  const bolt=G(g,0,.03,.1);C(bolt,.018,.14,M.metal,0,0,0);B(bolt,.08,.012,.012,M.metal,.05,0,.04);
  const k=new THREE.Mesh(new THREE.SphereGeometry(.019,10,10),M.dark);k.position.set(.09,0,.04);bolt.add(k);
- return {magObj:mag,bolt,travel:.11,tip:-1.06,flashY:.015,eject:[.06,.05,.08],sightY:.14,rh:new V3(0,-.12,.16),lh:new V3(0,-.1,-.4),boltAct:1};
+ return {magObj:mag,bolt,travel:.11,tip:-1.06,flashY:.015,eject:[.06,.05,.08],sightY:.108,rh:new V3(0,-.12,.16),lh:new V3(0,-.1,-.4),boltAct:1};
 }
 const W=[
  {name:'권총',sfx:'pistol',build:buildPistol,dmg:2,rate:.2,mag:12,rl:1.3,auto:false,spread:.006,pel:1,kick:.6,rec:[.022,.006]},
@@ -379,7 +386,7 @@ const DETAIL=[
   for(let i=0;i<10;i++)B(g,.04,.006,.012,M.dark,0,.048,-.15+i*.03);
   B(g,.03,.012,.34,M.dark,0,.043,0);
   for(const sx of[-1,1])for(let i=0;i<3;i++)B(g,.002,.022,.014,M.hole,sx*.0255,.015,-.975-i*.025);
-  const sc=g.children.find(c=>c.isGroup&&Math.abs(c.position.y-.14)<1e-6);
+  const sc=g.children.find(c=>c.isGroup&&Math.abs(c.position.y-.108)<1e-6);
   if(sc){knurl(sc,.031,.05,6,M.metal,0,0,.15);
    const t1=capY(sc,.02,.03,M.dark,0,.052,0);knurl(sc,.0205,.026,5,M.metal,0,.052,0,'y');
    const t2=capY(sc,.02,.03,M.dark,.052,0,0);t2.rotation.z=Math.PI/2;
