@@ -155,7 +155,7 @@ function buildPistol(g){
  const slide=G(g,0,.045,0);
  B(slide,.062,.058,.3,M.metal,0,0,0);
  for(let i=0;i<6;i++)B(slide,.064,.044,.006,M.dark,0,0,.07+i*.013);
- B(slide,.012,.014,.018,M.dark,0,.035,-.13);B(slide,.034,.014,.016,M.dark,0,.035,.13);
+ B(slide,.012,.018,.018,M.dark,0,.035,-.13);for(const sx of[-1,1]){B(slide,.011,.018,.016,M.dark,sx*.0115,.035,.13);B(slide,.003,.004,.002,M.dot,sx*.0115,.04,.121)}
  B(slide,.004,.006,.006,M.dot,0,.044,-.13);
  B(slide,.03,.022,.06,M.dark,.018,.02,-.02);
  C(g,.013,.03,M.dark,0,.05,-.163);
@@ -165,7 +165,7 @@ function buildPistol(g){
  for(let i=0;i<5;i++)B(g,.058,.008,.06,M.dark,0,-.05-i*.025,.09+i*.005,.22);
  trig(g,-.02,.0);
  const mag=G(g,0,-.1,.085);mag.rotation.x=.22;B(mag,.05,.15,.06,M.dark,0,0,0);B(mag,.06,.02,.08,M.poly,0,-.085,0);
- return {magObj:mag,bolt:slide,travel:.07,tip:-.19,flashY:.05,eject:[.03,.07,-.02],sightY:.083,rh:new V3(0,-.09,.1),lh:new V3(-.04,-.12,.08)};
+ return {magObj:mag,bolt:slide,travel:.07,tip:-.19,flashY:.05,eject:[.03,.07,-.02],sightY:.089,rh:new V3(0,-.09,.1),lh:new V3(-.04,-.12,.08)};
 }
 function buildSMG(g){
  B(g,.07,.085,.34,M.olive,0,0,0);
@@ -325,8 +325,7 @@ const DETAIL=[
   B(g,.004,.022,.032,M.steel,-.035,.025,-.03);
   pinX(g,0,.005,-.11,.07,.0045);pinX(g,0,.005,.15,.07,.0045);
   for(const sx of[-1,1])for(let i=0;i<4;i++)B(g,.002,.014,.032,M.hole,sx*.038,.03,-.45+i*.068);
-  B(g,.042,.032,.036,M.dark,0,.045,-.5);B(g,.006,.04,.006,M.dark,0,.105,-.5);B(g,.004,.03,.004,M.dark,.012,.098,-.5);B(g,.004,.03,.004,M.dark,-.012,.098,-.5);
-  B(g,.03,.028,.012,M.dark,0,.112,.15);B(g,.006,.012,.004,M.hole,0,.12,.15);
+  B(g,.042,.032,.036,M.dark,0,.045,-.5);
   for(const sx of[-1,1])for(let i=0;i<3;i++)B(g,.002,.01,.012,M.hole,sx*.027,.045,-.68-i*.018);
   B(g,.012,.012,.07,M.dark,0,-.06,.31);capY(g,.009,.012,M.steel,.032,.0,.4).rotation.z=Math.PI/2;
   const sg=g.children.find(c=>c.isGroup&&Math.abs(c.position.y-.1)<1e-6);
@@ -447,7 +446,7 @@ function spawn(n){
   if(tank)grp.scale.setScalar(1.6);
   grp.position.set(Math.cos(a)*r,1.8+Math.random()*2,Math.sin(a)*r);
   scene.add(grp);
-  enemies.push({stun:0,m:grp,shell,ring,hp:tank?8:3,speed:(tank?2.2:3.5)+st.wave*.25,fire:1+Math.random()*2,tank,t:Math.random()*9});
+  enemies.push({stun:0,m:grp,shell,eye,ring,hp:tank?8:3,speed:(tank?2.2:3.5)+st.wave*.25,fire:1+Math.random()*2,tank,t:Math.random()*9});
  }
 }
 function nextWave(){st.wave++;st.gren=Math.min(st.gren+1,4);st.flashb=Math.min(st.flashb+1,3);updNades();$('wave').textContent=st.wave;spawn(3+st.wave*2);say('웨이브 '+st.wave)}
@@ -485,7 +484,7 @@ function shoot(){
  if(w.pel>1)snd(60,.25,'square',.15,30);
  const spread=(w.scope?(st.aim?0:.06):w.spread*(st.aim?.5:1))*(st.aim?1:1+(st.moving?.6:0)+(st.onGround?0:1.5))*(st.crouch?.65:1);
  const avH=[];if(mode==='mp')remotes.forEach(r=>{if(!r.dead)avH.push(...r.hit)});
- const targets=enemies.map(e=>e.shell).concat(boxes.map(b=>b.mesh),avH);
+ const targets=enemies.flatMap(e=>[e.shell,e.eye,e.ring]).concat(boxes.map(b=>b.mesh),avH);
  let hitAny=false;const pd=new Map();
  for(let k=0;k<w.pel;k++){
   ray.setFromCamera({x:(Math.random()-.5)*spread*2,y:(Math.random()-.5)*spread*2},cam);
@@ -494,8 +493,8 @@ function shoot(){
   if(w.pel>1&&hit.distance>25)continue;
   const av=hit.object.userData.av;
   if(av){hitAny=true;pd.set(av,(pd.get(av)||0)+w.dmg*10*(hit.object.userData.head?2:1)*(w.pel>1?Math.max(.3,1-hit.distance/25):1));burst(hit.point,av.col,5);continue}
-  const e=enemies.find(e=>e.shell===hit.object);
-  if(e){hitAny=true;damage(e,w.dmg)}else if(k<3)burst(hit.point,0xffb347,4);
+  const e=enemies.find(e=>e.shell===hit.object||e.eye===hit.object||e.ring===hit.object);
+  if(e){hitAny=true;damage(e,w.dmg*(e.eye===hit.object?2:1))}else if(k<3)burst(hit.point,0xffb347,4);
  }
  pd.forEach((d,av)=>{myHits.push({t:av.peer,d:Math.round(d),i:++mpSeq});if(myHits.length>10)myHits.shift()});if(pd.size)publish(true);
  if(hitAny){const h=$('hit');h.style.opacity=1;setTimeout(()=>h.style.opacity=0,90);snd(900,.05,'square',.06)}
@@ -922,14 +921,14 @@ function tick(){
  cam.rotation.set(st.pitch+st.recP+(Math.random()-.5)*st.shake*.1,st.yaw+st.recY+(Math.random()-.5)*st.shake*.1,roll,'YXZ');
  if(st.dead){const dk=Math.min(1,(4-st.respawn)*2);cam.position.y-=1.1*dk;cam.rotation.z+=.5*dk;cam.rotation.x-=.3*dk}
  // weapon pose
- const a=st.aimT,sT=st.sprintT,slT=st.slideT,bobA=(st.sprint?2.2:1)*(1-a*.85)*(1-st.crouchT*.45);
- let px=.17*(1-a),py=-.17+(-w.sightY*.6+.17)*a,pz=-.38+.08*a,rx=0,ry=0,rz=0;
+ const a=st.aimT,sT=st.sprintT,slT=st.slideT,bobA=(st.sprint?2.2:1)*(1-a)*(1-st.crouchT*.45);
+ let px=.17*(1-a),py=-.17+(-w.sightY*.6+.17)*a,pz=-.38+.08*a,rx=0,ry=0,rz=0;const na=1-a;
  px+=Math.cos(st.bob*.5)*.012*bobA;py-=Math.abs(Math.sin(st.bob*.5))*.014*bobA;py+=Math.sin(now*1.6)*.003*(1-a);
- ry+=Math.max(-.12,Math.min(.12,st.swx*.0012))*(1-a*.7);rx+=Math.max(-.1,Math.min(.1,st.swy*.0012))*(1-a*.7);
+ ry+=Math.max(-.12,Math.min(.12,st.swx*.0012))*na;rx+=Math.max(-.1,Math.min(.1,st.swy*.0012))*na;
  rx-=.3*sT;ry+=.75*sT;rz+=.25*sT;px-=.06*sT;py-=.05*sT;pz+=.04*sT;
  rz-=.3*slT;py-=.02*slT;
  const cT=st.crouchT*(1-a);rz-=.09*cT;py-=.018*cT;px-=.012*cT;pz+=.015*cT;
- py+=st.dip*.06;rx+=st.dip*.25;
+ py+=st.dip*.06*na;rx+=st.dip*.25*na;
  let gd=0;if(st.throwT>=0){const T=st.throwT;gd=E(seg(T,0,.18))-E(seg(T,.85,1.05))}
  py-=.42*gd;rx-=1.1*gd;
  pz+=st.kz*(1-.4*a);rx+=st.kr*(1-.5*a);
