@@ -33,9 +33,13 @@ canvas{display:block}
 #menu button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 kbd{display:inline-block;padding:0 7px;border:1px solid #fff6;border-radius:4px;font:14px monospace}
 #keys{font-size:15px}
-#scope{position:absolute;inset:0;display:none;background:radial-gradient(circle at 50% 50%,transparent 0 31vmin,#000 31.3vmin)}
-#scope::before,#scope::after{content:"";position:absolute;background:#000}
-#scope::before{left:50%;top:0;bottom:0;width:2px}#scope::after{top:50%;left:0;right:0;height:2px}
+#scope{position:absolute;inset:0;display:none;overflow:hidden}
+#scopeV{position:absolute;left:50%;top:50%;width:300vmax;height:300vmax;margin:-150vmax 0 0 -150vmax;background:radial-gradient(circle at 50% 50%,transparent 0 30vmin,rgba(0,0,0,.6) 31.2vmin,#000 33vmin);will-change:transform}
+#scopeL{position:absolute;left:50%;top:50%;width:66vmin;height:66vmin;margin:-33vmin 0 0 -33vmin;border-radius:50%;background:radial-gradient(ellipse at 32% 26%,rgba(255,255,255,.08),transparent 28%),radial-gradient(circle,transparent 55%,rgba(10,30,50,.28) 100%);box-shadow:inset 0 0 5vmin 1.5vmin rgba(0,0,0,.8);will-change:transform}
+#scopeR{position:absolute;left:50%;top:50%;width:64vmin;height:64vmin;margin:-32vmin 0 0 -32vmin}
+#scopeI{position:absolute;left:50%;bottom:7vh;transform:translateX(-50%);display:flex;gap:14px;align-items:center;font-size:13px;color:#d9e6ee;text-shadow:0 1px 3px #000;white-space:nowrap}
+#breath{width:90px;height:5px;background:#fff3;border-radius:3px;overflow:hidden}#breath i{display:block;height:100%;width:100%;background:#9fd4ff}
+#breath.ex i{background:#ff4f6d}
 #flash{position:absolute;inset:0;background:#fff;opacity:0}
 #guns{position:absolute;right:24px;bottom:96px;display:flex;flex-direction:column;gap:3px;align-items:flex-end;font-size:14px}
 #guns span{padding:1px 8px;background:#0005;border-radius:3px;opacity:.6}
@@ -65,6 +69,7 @@ kbd{display:inline-block;padding:0 7px;border:1px solid #fff6;border-radius:4px;
 #tfire{width:88px;height:88px;right:26px;bottom:30px;background:#ff4f6d88;font-size:17px}
 #taim{right:124px;bottom:22px}#trel{right:194px;bottom:22px}#tcro{right:118px;bottom:96px}#tswp{right:188px;bottom:92px}
 #tjmp{right:40px;bottom:130px}#tnad{right:40px;bottom:200px}#tfla{right:108px;bottom:168px}
+#tbre,#tzoo{display:none}#tbre{left:24px;bottom:150px;width:70px;height:70px}#tzoo{left:24px;bottom:70px}
 #tpau{left:12px;top:10px;width:44px;height:44px;border-radius:8px;font-size:15px}
 #trot{position:absolute;inset:0;display:none;place-items:center;background:#1a0f1fee;font:700 20px "BusanDandi",serif;text-align:center;padding:20px}
 @media (orientation:portrait){#trot{display:grid}}
@@ -80,7 +85,14 @@ body.touch #nades{top:62px;bottom:auto;left:14px;font-size:13px}body.touch #stan
 <body>
 <div id="hud">
   <div id="mptop"></div><div id="feed"></div><div id="board"></div><div id="deadmsg"><div id="deadby"></div><div>부활까지 <b id="deadcnt">4</b>초</div></div><div id="stance">서기</div><div id="top">웨이브 <span id="wave">1</span> · 점수 <span id="score">0</span></div>
-  <div id="scope"></div><div id="cross"></div><div id="hit"></div><div id="dmg"></div>
+  <div id="scope"><div id="scopeV"></div><div id="scopeL"></div>
+   <svg id="scopeR" viewBox="-100 -100 200 200" aria-hidden="true"><g stroke="#0b0b0b" stroke-linecap="butt">
+    <line x1="-100" y1="0" x2="100" y2="0" stroke-width=".45"/><line x1="0" y1="-100" x2="0" y2="100" stroke-width=".45"/>
+    <line x1="-100" y1="0" x2="-46" y2="0" stroke-width="2.6"/><line x1="46" y1="0" x2="100" y2="0" stroke-width="2.6"/><line x1="0" y1="46" x2="0" y2="100" stroke-width="2.6"/><line x1="0" y1="-100" x2="0" y2="-46" stroke-width="2.6"/>
+    <g stroke-width=".35"><line x1="-36" y1="-1.6" x2="-36" y2="1.6"/><line x1="-1.6" y1="-36" x2="1.6" y2="-36"/><line x1="-27" y1="-1.6" x2="-27" y2="1.6"/><line x1="-1.6" y1="-27" x2="1.6" y2="-27"/><line x1="-18" y1="-1.6" x2="-18" y2="1.6"/><line x1="-1.6" y1="-18" x2="1.6" y2="-18"/><line x1="-9" y1="-1.6" x2="-9" y2="1.6"/><line x1="-1.6" y1="-9" x2="1.6" y2="-9"/><line x1="9" y1="-1.6" x2="9" y2="1.6"/><line x1="-1.6" y1="9" x2="1.6" y2="9"/><line x1="18" y1="-1.6" x2="18" y2="1.6"/><line x1="-1.6" y1="18" x2="1.6" y2="18"/><line x1="27" y1="-1.6" x2="27" y2="1.6"/><line x1="-1.6" y1="27" x2="1.6" y2="27"/><line x1="36" y1="-1.6" x2="36" y2="1.6"/><line x1="-1.6" y1="36" x2="1.6" y2="36"/></g></g>
+    <g fill="#0b0b0b"><ellipse cx="-36" cy="0" rx="1" ry=".75"/><ellipse cx="0" cy="-36" rx=".75" ry="1"/><ellipse cx="-27" cy="0" rx="1" ry=".75"/><ellipse cx="0" cy="-27" rx=".75" ry="1"/><ellipse cx="-18" cy="0" rx="1" ry=".75"/><ellipse cx="0" cy="-18" rx=".75" ry="1"/><ellipse cx="-9" cy="0" rx="1" ry=".75"/><ellipse cx="0" cy="-9" rx=".75" ry="1"/><ellipse cx="9" cy="0" rx="1" ry=".75"/><ellipse cx="0" cy="9" rx=".75" ry="1"/><ellipse cx="18" cy="0" rx="1" ry=".75"/><ellipse cx="0" cy="18" rx=".75" ry="1"/><ellipse cx="27" cy="0" rx="1" ry=".75"/><ellipse cx="0" cy="27" rx=".75" ry="1"/><ellipse cx="36" cy="0" rx="1" ry=".75"/><ellipse cx="0" cy="36" rx=".75" ry="1"/></g>
+    <circle r=".85" fill="#ff2a2a" opacity=".9"/></svg>
+   <div id="scopeI"><span id="zoomTxt">6×</span><span id="breath"><i></i></span><span id="breathTxt"></span></div></div><div id="cross"></div><div id="hit"></div><div id="dmg"></div>
   <div id="msg"></div><div id="flash"></div><div id="guns"></div><div id="nades"></div>
   <div class="bar" id="left">체력 <span id="hpn">100</span><div class="meter"><i id="hp" style="width:100%"></i></div></div>
   <div class="bar" id="right"><span id="wname" style="font-size:16px"></span><span><span id="ammo">30</span> / <span id="mag">30</span></span><span id="rl" style="font-size:15px"></span></div>
@@ -88,7 +100,7 @@ body.touch #nades{top:62px;bottom:auto;left:14px;font-size:13px}body.touch #stan
 <div id="touch"><div id="tpad"></div><div id="joy"><i></i></div>
   <button class="tb" id="tfire" data-a="fire">발사</button><button class="tb" id="taim" data-a="aim">조준</button><button class="tb" id="trel" data-a="rel">장전</button>
   <button class="tb" id="tcro" data-a="cro">앉기</button><button class="tb" id="tswp" data-a="swp">무기</button><button class="tb" id="tjmp" data-a="jmp">점프</button>
-  <button class="tb" id="tnad" data-a="g">수류탄</button><button class="tb" id="tfla" data-a="f">섬광</button><button class="tb" id="tpau" data-a="pau" aria-label="일시정지">II</button>
+  <button class="tb" id="tnad" data-a="g">수류탄</button><button class="tb" id="tfla" data-a="f">섬광</button><button class="tb" id="tpau" data-a="pau" aria-label="일시정지">II</button><button class="tb" id="tbre" data-a="bre">숨</button><button class="tb" id="tzoo" data-a="zoo">배율</button>
   <div id="trot">화면을 가로로 돌려 주세요</div></div>
 <div id="menu"><div>
   <h1>네온 아레나</h1>
@@ -104,7 +116,7 @@ body.touch #nades{top:62px;bottom:auto;left:14px;font-size:13px}body.touch #stan
 const $=id=>document.getElementById(id);
 // touch devices play without pointer lock, through on-screen controls
 const TOUCH=matchMedia('(pointer:coarse)').matches||(navigator.maxTouchPoints>0&&!matchMedia('(pointer:fine)').matches);
-let touchOn=false;const TC={jx:0,jy:0,crouch:false};
+let touchOn=false;const TC={jx:0,jy:0,crouch:false,breath:false};
 const locked=()=>TOUCH?touchOn:!!document.pointerLockElement;
 if(TOUCH){document.body.classList.add('touch');const k=$('keys');if(k)k.innerHTML='왼쪽 화면 드래그: 이동 (끝까지 밀면 질주) · 오른쪽 화면 드래그: 시점 · <b>발사</b> 버튼은 누른 채 끌면 조준도 됩니다 · 질주 중 <b>앉기</b>: 슬라이딩 · 오른쪽 위 무기 목록을 눌러 바로 교체 · 수류탄·섬광은 누르고 있으면 쿠킹'}
 const renderer=new THREE.WebGLRenderer({antialias:true});
@@ -458,7 +470,7 @@ function equip(i){
 }
 const seg=(p,a,b)=>Math.min(1,Math.max(0,(p-a)/(b-a))),E=t=>t*t*(3-2*t);
 // state
-const st={eyeV:0,dip:0,dipV:0,crouchT:0,throwT:-1,throwKind:'',holding:false,released:false,cookStart:-1,flashT:0,dead:false,inv:0,respawn:0,wasCrouch:false,lastBy:undefined,sprintT:0,slideT:0,aimT:0,kz:0,kzv:0,kr:0,krv:0,recP:0,recY:0,lastShot:-9,boltT:0,cycle:0,slide:0,slideSp:0,slideDir:new THREE.Vector3(),jb:new THREE.Vector3(),eyeH:1.7,crouch:false,sprint:false,moving:false,rlTotal:1,rlPrev:0,rlTilt:0,swx:0,swy:0,shellLoading:false,hp:100,swap:0,aim:false,gren:3,flashb:2,score:0,wave:0,reloading:0,cool:0,alive:false,vy:0,onGround:true,yaw:0,pitch:0,kick:0,bob:0};
+const st={swX:0,swY:0,breath:1,exhaust:0,zoomHi:false,scopeT:0,swayT:0,eyeV:0,dip:0,dipV:0,crouchT:0,throwT:-1,throwKind:'',holding:false,released:false,cookStart:-1,flashT:0,dead:false,inv:0,respawn:0,wasCrouch:false,lastBy:undefined,sprintT:0,slideT:0,aimT:0,kz:0,kzv:0,kr:0,krv:0,recP:0,recY:0,lastShot:-9,boltT:0,cycle:0,slide:0,slideSp:0,slideDir:new THREE.Vector3(),jb:new THREE.Vector3(),eyeH:1.7,crouch:false,sprint:false,moving:false,rlTotal:1,rlPrev:0,rlTilt:0,swx:0,swy:0,shellLoading:false,hp:100,swap:0,aim:false,gren:3,flashb:2,score:0,wave:0,reloading:0,cool:0,alive:false,vy:0,onGround:true,yaw:0,pitch:0,kick:0,bob:0};
 const pos=new THREE.Vector3(0,1.7,10);
 const keys={};
 const enemies=[],shots=[],parts=[];
@@ -487,7 +499,7 @@ let msgT;function say(t){const m=$('msg');m.textContent=t;m.style.opacity=1;clea
 let ac;
 // Sound effects are pre-rendered audio files in sfx/, decoded once and played as buffers.
 const SFX={},SFXV={pistol:3,smg:3,shotgun:3,rifle:3,sniper:3,casing:3,step:4};
-const SFX_ONE='bolt_close bolt_open charge cloth draw drone_die drone_shot dry explode flashbang hitmark hurt kill land mag_in mag_out nade_bounce pin pump_back pump_fwd ring shell_in shellcase slide slide_rel spoon throw'.split(' ');
+const SFX_ONE='bolt_close bolt_open charge charge_rel slide_pull mag_drop pouch cloth draw drone_die drone_shot dry explode flashbang hitmark hurt kill land mag_in mag_out nade_bounce pin pump_back pump_fwd ring shell_in shellcase slide slide_rel spoon throw'.split(' ');
 let sfxBus=null,sfxLoad=false;
 function loadSfx(){
  if(!ac||sfxLoad)return;sfxLoad=true;
@@ -852,12 +864,12 @@ function doJump(){if(st.onGround&&st.alive){st.vy=6.5;st.onGround=false;if(st.sl
 addEventListener('keyup',e=>{keys[e.code]=false;if((e.code==='KeyG'&&st.throwKind==='g')||(e.code==='KeyF'&&st.throwKind==='f'))st.holding=false;if(e.code==='Tab')showBoard(false)});
 let mouseDown=false,mouseR=false;
 addEventListener('contextmenu',e=>e.preventDefault());
-addEventListener('wheel',e=>{if(document.pointerLockElement&&st.alive&&st.throwT<0)equip((wi+(e.deltaY>0?1:4))%5)});
+addEventListener('wheel',e=>{if(!document.pointerLockElement||!st.alive||st.throwT>=0)return;if(st.aim&&cur().scope){st.zoomHi=e.deltaY<0;return}equip((wi+(e.deltaY>0?1:4))%5)});
 addEventListener('mousedown',e=>{if(!document.pointerLockElement)return;if(e.button===0){mouseDown=true;shoot()}if(e.button===2){mouseR=true;st.aim=true}});
 addEventListener('mouseup',e=>{if(e.button===0)mouseDown=false;if(e.button===2){mouseR=false;st.aim=false}});
 addEventListener('mousemove',e=>{
  if(!document.pointerLockElement)return;
- st.swx+=e.movementX;st.swy+=e.movementY;const sens=.0022*(st.aim?(cur().scope?.25:.7):1);st.yaw-=e.movementX*sens;st.pitch-=e.movementY*sens;
+ st.swx+=e.movementX;st.swy+=e.movementY;const sens=.0022*(st.aim?(cur().scope?cam.fov/60:.7):1);st.yaw-=e.movementX*sens;st.pitch-=e.movementY*sens;
  st.pitch=Math.max(-1.5,Math.min(1.5,st.pitch));
 });
 function showPause(){if(st.alive&&$('menu').style.display==='none'){$('menu').style.display='grid';$('menu').querySelector('h1').textContent='일시정지';$('sub').textContent=mode==='mp'?'게임은 계속 진행 중입니다. 빨리 돌아가세요!':'계속하려면 버튼을 누르세요.';$('resume').style.display='';$('start').textContent='혼자 하기 (새로)'}}
@@ -870,7 +882,7 @@ $('mp').addEventListener('click',()=>{lockPointer();startMP()});
 if(TOUCH){
  const joy=$('joy'),knob=joy.firstChild;let jId=null,jx0=0,jy0=0;const looks=new Map();
  const look=(id,x,y)=>{const o=looks.get(id);if(!o)return;const dx=x-o.x,dy=y-o.y;o.x=x;o.y=y;if(!locked()||!st.alive)return;
-  const sens=.0052*(st.aim?(cur().scope?.25:.6):1);st.swx+=dx*1.4;st.swy+=dy*1.4;st.yaw-=dx*sens;st.pitch=Math.max(-1.5,Math.min(1.5,st.pitch-dy*sens))};
+  const sens=.0052*(st.aim?(cur().scope?cam.fov/60:.6):1);st.swx+=dx*1.4;st.swy+=dy*1.4;st.yaw-=dx*sens;st.pitch=Math.max(-1.5,Math.min(1.5,st.pitch-dy*sens))};
  const pad=$('tpad');
  pad.addEventListener('pointerdown',e=>{e.preventDefault();pad.setPointerCapture(e.pointerId);
   if(e.clientX<innerWidth*.42&&jId===null){jId=e.pointerId;jx0=e.clientX;jy0=e.clientY;joy.style.left=jx0+'px';joy.style.top=jy0+'px';joy.style.display='block';knob.style.transform=''}
@@ -887,6 +899,8 @@ if(TOUCH){
   jmp:[()=>doJump()],
   g:[()=>startThrow('g'),()=>{if(st.throwKind==='g')st.holding=false}],
   f:[()=>startThrow('f'),()=>{if(st.throwKind==='f')st.holding=false}],
+  bre:[()=>{TC.breath=true},()=>{TC.breath=false}],
+  zoo:[()=>{st.zoomHi=!st.zoomHi}],
   pau:[()=>{touchOn=false;mouseDown=false;showPause()}]};
  document.querySelectorAll('#touch .tb').forEach(b=>{const a=act[b.dataset.a];
   b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();b.setPointerCapture(e.pointerId);b.classList.add('dn');a[0]();if(b.dataset.a==='fire')looks.set(e.pointerId,{x:e.clientX,y:e.clientY})});
@@ -895,7 +909,7 @@ if(TOUCH){
   b.addEventListener('contextmenu',e=>e.preventDefault())});
  $('guns').addEventListener('pointerdown',e=>{const sp=e.target.closest('span');if(!sp||!locked()||st.throwT>=0)return;const i=[...$('guns').children].indexOf(sp);if(i>=0)equip(i)});
  let shown=null;setInterval(()=>{const v=locked()&&$('menu').style.display==='none';if(v!==shown){shown=v;$('touch').style.display=v?'block':'none';if(!v){mouseDown=false;TC.jx=TC.jy=0;jId=null;joy.style.display='none';looks.clear()}}
-  $('taim').classList.toggle('on',st.aim);$('tcro').classList.toggle('on',TC.crouch)},100);
+  $('taim').classList.toggle('on',st.aim);const scp=st.aim&&cur().scope;$('tbre').style.display=$('tzoo').style.display=scp?'block':'none';$('tcro').classList.toggle('on',TC.crouch)},100);
 }
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 
@@ -994,14 +1008,28 @@ function tick(){
  st.recP-=st.recP*k1(now-st.lastShot<.15?1.5:7);st.recY-=st.recY*k1(6);
  st.boltT=Math.max(0,st.boltT-dt*16);
  st.swx*=Math.exp(-dt*9);st.swy*=Math.exp(-dt*9);
- const tf=st.aim?(w.scope?14:52):75+st.sprintT*8+st.slideT*10;
+ const tf=st.aim?(w.scope?(st.zoomHi?7:14):52):75+st.sprintT*8+st.slideT*10;
  if(Math.abs(cam.fov-tf)>.05){cam.fov+=(tf-cam.fov)*k1(12);cam.updateProjectionMatrix()}
- const scoped=st.aim&&w.scope&&cam.fov<30;$('scope').style.display=scoped?'block':'none';gun.visible=arms.visible=!scoped;$('cross').style.display=scoped||st.aimT>.6?'none':'block';
+ const scoped=st.aim&&w.scope&&cam.fov<30;
+ // scope: breathing sway (hold Shift to steady), eye-box shadow that follows the gun's motion
+ const holdB=scoped&&(keys.ShiftLeft||keys.ShiftRight||TC.breath)&&st.breath>0&&!(st.exhaust>0);
+ if(holdB){st.breath-=dt/4.5;if(st.breath<=0){st.breath=0;st.exhaust=2.5}}else st.breath=Math.min(1,(st.breath??1)+dt/3);
+ if(st.exhaust>0)st.exhaust-=dt;
+ st.swayT=(st.swayT||0)+dt;const sT2=st.swayT;
+ const amp=scoped?.0055*(st.crouch?.5:1)*(st.moving?2.4:1)*(holdB?.1:1)*(st.exhaust>0?1.9:1):0;
+ st.swX+=((Math.sin(sT2*.63)+.45*Math.sin(sT2*1.37))*amp-(st.swX||0))*k1(3);st.swY+=((.6*Math.sin(sT2*1.11)+.5*Math.sin(sT2*.47+1))*amp-(st.swY||0))*k1(3);
+ st.scopeT=(st.scopeT||0)+((scoped?1:0)-(st.scopeT||0))*k1(scoped?16:30);
+ const sc=$('scope');if(st.scopeT>.02){sc.style.display='block';sc.style.opacity=Math.min(1,st.scopeT*1.4);
+  const ox=Math.max(-7,Math.min(7,-st.swx*.05+st.swX*260)),oy=Math.max(-7,Math.min(7,-st.swy*.05-st.swY*260)),zs=1+(1-st.scopeT)*.9;
+  const tr=`translate(${ox}vmin,${oy}vmin) scale(${zs})`;$('scopeV').style.transform=tr;$('scopeL').style.transform=tr;
+  $('zoomTxt').textContent=st.zoomHi?'12×':'6×';$('breath').querySelector('i').style.width=(st.breath*100)+'%';$('breath').classList.toggle('ex',st.exhaust>0);
+  $('breathTxt').textContent=st.exhaust>0?'숨 고르는 중':holdB?'숨 참는 중':(TOUCH?'숨 버튼: 흔들림 줄이기':'Shift: 숨 참기 · 휠: 배율')}else sc.style.display='none';
+ gun.visible=arms.visible=!scoped;$('cross').style.display=scoped||st.aimT>.6?'none':'block';
  const spr=1+(st.moving?.5:0)+(st.onGround?0:1)+(now-st.lastShot<.2?.6:0);$('cross').style.transform=`translate(-50%,-50%) scale(${spr})`;
  st.shake=Math.max(0,(st.shake||0)-dt);
  cam.position.copy(pos);cam.position.y+=Math.sin(st.bob)*.04*(1-st.aimT*.7)*(st.sprint?1.6:1)*(1-st.crouchT*.5)+st.dip*.12;
  const roll=st.slideT*.08+((keys.KeyA?1:0)-(keys.KeyD?1:0))*.012;
- cam.rotation.set(st.pitch+st.recP+(Math.random()-.5)*st.shake*.1,st.yaw+st.recY+(Math.random()-.5)*st.shake*.1,roll,'YXZ');
+ cam.rotation.set(st.pitch+st.recP+(st.swY||0)+(Math.random()-.5)*st.shake*.1,st.yaw+st.recY+(st.swX||0)+(Math.random()-.5)*st.shake*.1,roll,'YXZ');
  if(st.dead){const dk=Math.min(1,(4-st.respawn)*2);cam.position.y-=1.1*dk;cam.rotation.z+=.5*dk;cam.rotation.x-=.3*dk}
  // weapon pose
  const a=st.aimT,sT=st.sprintT,slT=st.slideT,bobA=(st.sprint?2.2:1)*(1-a)*(1-st.crouchT*.45);
@@ -1024,15 +1052,17 @@ function tick(){
   rz+=.5*tilt;rx+=.18*tilt;py-=.03*tilt;px-=.02*tilt;
   const d=E(seg(p,.1,.28)),u=E(seg(p,.44,.62));
   magOff=-.42*(d-u*d);if(p>=.28&&p<.44)magVis=false;
-  if(at(.12))play('mag_out',{vol:.6});
-  if(at(.28))dropMag(w);
-  if(at(.62)){play('mag_in',{vol:.7});st.krv-=1.2}
+  if(at(.12))play('mag_out',{vol:.6});if(at(.34))play('pouch',{vol:.45});
+  if(at(.28)){dropMag(w);play('mag_drop',{vol:.4,delay:.42,vary:.12})}
+  if(at(.62-.08/st.rlTotal))play('mag_in',{vol:.75});if(at(.62))st.krv-=1.2;
   if(w.magObj){const toMag=E(seg(p,.24,.34))-E(seg(p,.66,.78));lh.lerp(w.magObj.userData.base.clone().add(new V3(0,magOff-.06,0)),toMag)}
   if(w.boltAct){
    boltR=E(seg(p,.68,.73))-E(seg(p,.85,.9));boltZ=w.travel*(E(seg(p,.73,.79))-E(seg(p,.8,.85)));
    rh.lerp(new V3(.09,.05,.16+boltZ),E(seg(p,.64,.7))-E(seg(p,.9,.96)));
   }else boltZ=w.travel*(E(seg(p,.72,.8))-E(seg(p,.82,.86)));
-  if(at(.8))play(w.name==='권총'?'slide_rel':'charge',{vol:.65});
+  if(w.boltAct){if(at(.68))play('bolt_open',{vol:.65});if(at(.8))play('bolt_close',{vol:.7})}
+  else if(w.name==='권총'){if(at(.72))play('slide_pull',{vol:.6});if(at(.82))play('slide_rel',{vol:.7})}
+  else{if(at(.72))play('charge',{vol:.6});if(at(.82))play('charge_rel',{vol:.75})}
   st.rlPrev=p;
  }
  if(w.shells){
@@ -1048,11 +1078,11 @@ function tick(){
   if(w.pump){
    boltZ=w.travel*(E(seg(q,.25,.45))-E(seg(q,.5,.7)));
    if(pq<.33&&q>=.33)play('pump_back',{vol:.7});if(pq<.45&&q>=.45){if(st.cycleEject)ejectCase(w)}
-   if(pq<.58&&q>=.58)play('pump_fwd',{vol:.7});
+   if(pq<.6&&q>=.6)play('pump_fwd',{vol:.7});
   }else{
    boltR=E(seg(q,.2,.35))-E(seg(q,.75,.9));boltZ=w.travel*(E(seg(q,.38,.52))-E(seg(q,.58,.72)));
    rh.lerp(new V3(.09,.05,.16+boltZ),E(seg(q,.1,.22))-E(seg(q,.88,1)));
-   if(pq<.24&&q>=.24)play('bolt_open',{vol:.65});if(pq<.52&&q>=.52)ejectCase(w);if(pq<.62&&q>=.62)play('bolt_close',{vol:.7});
+   if(pq<.2&&q>=.2)play('bolt_open',{vol:.65});if(pq<.52&&q>=.52)ejectCase(w);if(pq<.58&&q>=.58)play('bolt_close',{vol:.7});
    rz+=.08*(E(seg(q,.15,.3))-E(seg(q,.85,1)));
   }
   st.cyPrev=q;

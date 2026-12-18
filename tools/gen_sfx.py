@@ -99,17 +99,55 @@ def friction(d, lo, hi, rough=1.0):
     return g * grain * np.sin(np.linspace(0, np.pi, len(g))) ** .7
 def short_verb(x): return verb(x, .35, .07, .18, 6000)
 
-save('mag_out', short_verb(mix(int(.35 * SR), (0, metal_hit(1900, .02), .9), (.02, friction(.13, 1200, 5000), .25), (.15, metal_hit(1300, .015), .3))))
-save('mag_in', short_verb(mix(int(.35 * SR), (0, friction(.07, 900, 4500), .25), (.07, metal_hit(900, .03), 1.0), (.07, thump(.1, 260, 160, .03), .8), (.1, metal_hit(2400, .015), .7))))
-save('charge', short_verb(mix(int(.45 * SR), (0, metal_hit(2100, .02), .6), (.01, friction(.1, 1500, 6000), .3), (.13, metal_hit(1500, .04), 1.0), (.13, thump(.08, 300, 180, .025), .6))))
-save('slide_rel', short_verb(mix(int(.35 * SR), (0, metal_hit(1700, .035), 1.0), (0, thump(.08, 320, 200, .02), .6))))
-save('pump_back', short_verb(mix(int(.4 * SR), (0, friction(.12, 500, 3000, 1.5), .5), (.11, metal_hit(900, .035), 1.0), (.11, thump(.1, 200, 120, .04), .9))))
-save('pump_fwd', short_verb(mix(int(.4 * SR), (0, friction(.1, 600, 3500, 1.5), .45), (.09, metal_hit(1200, .04), 1.0), (.09, thump(.1, 240, 140, .035), .8))))
-save('bolt_open', short_verb(mix(int(.4 * SR), (0, metal_hit(2300, .02), .8), (.06, friction(.12, 1800, 7000), .35), (.17, metal_hit(1600, .03), .8))))
-save('bolt_close', short_verb(mix(int(.4 * SR), (0, friction(.1, 1800, 7000), .3), (.1, metal_hit(1400, .035), 1.0), (.16, metal_hit(2600, .02), .8))))
-save('shell_in', short_verb(mix(int(.3 * SR), (0, friction(.06, 700, 3000), .3), (.05, thump(.07, 420, 300, .02), .8), (.055, metal_hit(2900, .012), .5))))
-save('draw', short_verb(mix(int(.45 * SR), (0, friction(.25, 300, 2500, 2), .35), (.12, metal_hit(1800, .02), .5), (.22, metal_hit(2700, .015), .35))), drive=1.0)
-save('dry', short_verb(metal_hit(3000, .012, .08)), drive=1.0)
+# --- realistic handling: stiff metal parts, latches, polymer bodies, metal-on-metal slides, springs
+def metal(f0, dec=.03, d=.16, n=14, spread=4.5, contact=.0012, hard=1.0):
+    fs = f0 * np.sort(1 + (rng.random(n) ** 1.6) * spread); fs[0] = f0
+    decs = dec * (f0 / fs) ** .8                      # high partials die first
+    amps = (f0 / fs) ** .5 * rng.uniform(.4, 1, n)
+    y = modes(d, fs, decs, amps) * .5
+    exc = filt(noise(d), 'band', (800, 12000)) * env(d, 0, contact) * 2.5 * hard
+    return A(y, exc)
+def latch(f0=2600, gap=.006, g2=.7):                 # a catch snapping over: two quick clicks
+    return mix(int(.14 * SR), (0, metal(f0, .012, .14, hard=1.3), 1), (gap, metal(f0 * 1.27, .009, .12), g2))
+def polymer(f0=420, dec=.018, d=.12):                # magazine / polymer body: dull, quickly damped
+    y = modes(d, [f0, f0 * 1.93, f0 * 3.07, f0 * 4.4], [dec, dec * .6, dec * .4, dec * .3], [1, .5, .3, .15])
+    return A(y, filt(noise(d), 'low', 2500) * env(d, 0, .005) * 1.2)
+def stickslip(d, rate, lo, hi, rise=0.0):            # metal sliding on metal: a train of tiny catches
+    n = int(d * SR); y = np.zeros(n); tp = 0.0
+    while True:
+        tp += rng.exponential(1 / (rate * (1 + rise * tp / d)))
+        i = int(tp * SR)
+        if i >= n: break
+        k = filt(noise(.003), 'band', (lo, hi)) * env(.003, 0, .0006) * rng.uniform(.3, 1)
+        y[i:i + len(k)] += k[:n - i]
+    y += filt(noise(d), 'band', (lo, hi)) * .12
+    return y * np.sin(np.linspace(0, np.pi, n)) ** .5
+def spring(f=1700, d=.25, g=.15):
+    tt = t(d); return np.sin(2 * np.pi * f * tt + 2 * np.sin(2 * np.pi * 13 * tt)) * np.exp(-tt / .05) * g
+def rattle(d=.14, k=4, f=2200):
+    n = int(d * SR); y = np.zeros(n)
+    for _ in range(k):
+        i = int(rng.uniform(0, d * .8) * SR); m = metal(f * rng.uniform(.7, 1.4), .008, .05) * rng.uniform(.15, .4)
+        y[i:i + len(m)] += m[:n - i]
+    return y
+def short_verb(x): return verb(x, .35, .07, .18, 6000)
+def S(d, *parts): return short_verb(mix(int(d * SR), *parts))
+
+save('mag_out', S(.42, (0, latch(3400, .004, .5), .5), (.012, metal(1900, .018), .8), (.03, stickslip(.15, 260, 1200, 6000), .7), (.17, rattle(.1, 3), .6)))
+save('mag_drop', S(.6, (0, polymer(360), 1), (0, metal(1450, .02), .6), (0, thump(.08, 180, 110, .02), .7), (.13, polymer(390), .45), (.13, metal(1500, .015), .25), (.21, polymer(400), .2), (.05, stickslip(.08, 200, 600, 3000), .3)))
+save('pouch', S(.42, (0, stickslip(.16, 2600, 1500, 8000), .55), (.0, friction(.25, 400, 3500, 2.5), .35), (.17, stickslip(.12, 320, 900, 4500), .35), (.27, polymer(520, .012), .3)))
+save('mag_in', S(.45, (0, stickslip(.08, 300, 900, 5000, 1.5), .6), (.08, latch(2200, .005), 1.0), (.08, polymer(300, .022), 1.0), (.08, metal(900, .035), .55), (.08, thump(.09, 260, 150, .025), .7), (.17, thump(.08, 200, 120, .02), .5), (.17, polymer(330), .4)))
+save('charge', S(.35, (0, latch(2800, .005, .5), .55), (.012, stickslip(.11, 380, 1400, 7000, 1.2), .75), (.01, spring(1900, .14, .12), 1), (.12, metal(2000, .02), .6)))
+save('charge_rel', S(.45, (0, spring(2100, .05, .2), 1), (.03, metal(1300, .045, hard=1.6), 1.0), (.03, polymer(480), .7), (.03, thump(.1, 320, 190, .03), .8), (.035, latch(2500, .004), .6), (.06, rattle(.14, 4), .5)))
+save('slide_pull', S(.3, (0, stickslip(.09, 650, 2000, 8000, .8), .7), (.0, spring(2300, .1, .1), 1), (.09, metal(2100, .018), .55)))
+save('slide_rel', S(.4, (0, metal(1700, .04, hard=1.5), 1.0), (0, thump(.08, 340, 210, .02), .7), (.004, latch(2900, .004), .6), (.03, rattle(.1, 3), .4)))
+save('pump_back', S(.42, (0, stickslip(.1, 220, 500, 3500), .7), (.0, polymer(250, .02), .4), (.1, metal(800, .04, hard=1.4), 1.0), (.1, polymer(350), .8), (.1, latch(1800, .006), .55), (.13, rattle(.1, 3, 1600), .4)))
+save('pump_fwd', S(.42, (0, stickslip(.08, 240, 600, 3800), .65), (.08, metal(1100, .05, hard=1.5), 1.0), (.08, latch(2400, .005), .7), (.08, thump(.1, 260, 150, .03), .8), (.1, rattle(.1, 3, 1800), .35)))
+save('bolt_open', S(.42, (0, latch(2500, .006), .8), (.03, metal(1800, .02), .4), (.05, stickslip(.13, 420, 1800, 7500), .7), (.18, metal(1500, .03, hard=1.3), .8)))
+save('bolt_close', S(.42, (0, stickslip(.1, 420, 1800, 7500), .65), (.1, metal(1200, .04, hard=1.5), 1.0), (.1, thump(.08, 300, 180, .025), .7), (.17, latch(2300, .006), .9)))
+save('shell_in', S(.32, (0, stickslip(.05, 500, 700, 4000), .6), (.05, latch(2600, .004, .5), .55), (.05, polymer(600, .014), .8), (.055, metal(2900, .012), .3)))
+save('draw', S(.45, (0, friction(.25, 300, 2500, 2), .35), (.1, rattle(.25, 5, 2000), .8), (.2, latch(2700, .005, .4), .35)), drive=1.0)
+save('dry', S(.25, (0, latch(3200, .004), 1)), drive=1.0)
 for v in range(3):  # brass casing: two or three tiny bounces
     f = 4200 * (1 + rng.uniform(-.08, .08))
     b = lambda g: modes(.15, [f, f * 1.36, f * 2.05, f * 2.9], [.06, .04, .025, .015], [1, .6, .5, .3], .01) * g
