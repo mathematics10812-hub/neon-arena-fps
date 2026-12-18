@@ -18,6 +18,7 @@ canvas{display:block}
 #cross::before{left:12px;top:0;width:2px;height:26px}
 #cross::after{top:12px;left:0;height:2px;width:26px}
 #hit{position:absolute;left:50%;top:50%;width:40px;height:40px;transform:translate(-50%,-50%) rotate(45deg);border:2px solid var(--acc);opacity:0;transition:opacity .15s}
+#hit.hs{border-color:#ff3b3b;width:52px;height:52px;box-shadow:0 0 10px #ff3b3b}
 .bar{position:absolute;bottom:22px;display:flex;flex-direction:column;gap:4px;font:22px "BusanDandi",serif;text-shadow:0 2px 8px #000;font-weight:700}
 #left{left:24px}#right{right:24px;text-align:right}
 .meter{width:220px;height:10px;background:#0006;border:1px solid #fff4}
@@ -307,11 +308,11 @@ function buildSniper(g){
  return {magObj:mag,bolt,travel:.11,tip:-1.06,flashY:.015,eject:[.06,.05,.08],sightY:.108,rh:new V3(0,-.12,.16),lh:new V3(0,-.1,-.4),boltAct:1};
 }
 const W=[
- {name:'권총',sfx:'pistol',build:buildPistol,dmg:2,rate:.2,mag:12,rl:1.3,auto:false,spread:.006,pel:1,kick:.6,rec:[.022,.006]},
- {name:'기관단총',sfx:'smg',build:buildSMG,dmg:1,rate:.06,mag:35,rl:1.7,auto:true,spread:.028,pel:1,kick:.32,rec:[.008,.006]},
- {name:'산탄총',sfx:'shotgun',build:buildShotgun,dmg:1.2,rate:.85,mag:6,rl:.45,auto:false,spread:.09,pel:9,kick:1.8,rec:[.07,.015],shells:1,pump:1},
- {name:'소총',sfx:'rifle',build:buildRifle,dmg:1.5,rate:.1,mag:30,rl:2,auto:true,spread:.012,pel:1,kick:.55,rec:[.013,.007]},
- {name:'저격총',sfx:'sniper',build:buildSniper,dmg:12,rate:1.4,mag:5,rl:2.6,auto:false,spread:0,pel:1,kick:2.4,rec:[.09,.01],scope:1}
+ {name:'권총',sfx:'pistol',build:buildPistol,dmg:26,hs:2,fall:[18,40,.6],rate:.2,mag:12,rl:1.3,auto:false,spread:.006,pel:1,kick:.6,rec:[.022,.006]},
+ {name:'기관단총',sfx:'smg',build:buildSMG,dmg:14,hs:1.5,fall:[12,30,.55],rate:.06,mag:35,rl:1.7,auto:true,spread:.028,pel:1,kick:.32,rec:[.008,.006]},
+ {name:'산탄총',sfx:'shotgun',build:buildShotgun,dmg:13,hs:1.5,rate:.85,mag:6,rl:.45,auto:false,spread:.09,pel:9,kick:1.8,rec:[.07,.015],shells:1,pump:1},
+ {name:'소총',sfx:'rifle',build:buildRifle,dmg:22,hs:2,fall:[35,70,.75],rate:.1,mag:30,rl:2,auto:true,spread:.012,pel:1,kick:.55,rec:[.013,.007]},
+ {name:'저격총',sfx:'sniper',build:buildSniper,dmg:90,hs:1,hk:1,rate:1.4,mag:5,rl:2.6,auto:false,spread:0,pel:1,kick:2.4,rec:[.09,.01],scope:1}
 ];
 const gun=new THREE.Group();gun.scale.setScalar(.6);cam.add(gun);
 // ---- gun detail: rounded parts, surface textures, reflections, small parts
@@ -516,7 +517,7 @@ function spawn(n){
   if(tank)grp.scale.setScalar(1.6);
   grp.position.set(Math.cos(a)*r,1.8+Math.random()*2,Math.sin(a)*r);
   scene.add(grp);
-  enemies.push({stun:0,m:grp,shell,eye,ring,hp:tank?8:3,speed:(tank?2.2:3.5)+st.wave*.25,fire:1+Math.random()*2,tank,t:Math.random()*9});
+  enemies.push({stun:0,m:grp,shell,eye,ring,hp:tank?110:40,speed:(tank?2.2:3.5)+st.wave*.25,fire:1+Math.random()*2,tank,t:Math.random()*9});
  }
 }
 function nextWave(){st.wave++;st.gren=Math.min(st.gren+1,4);st.flashb=Math.min(st.flashb+1,3);updNades();$('wave').textContent=st.wave;spawn(3+st.wave*2);say('웨이브 '+st.wave)}
@@ -553,12 +554,25 @@ function play3(name,p,o={}){
 
 function burst(p,color,n=14){
  for(let i=0;i<n;i++){
-  const m=new THREE.Mesh(new THREE.BoxGeometry(.1,.1,.1),new THREE.MeshBasicMaterial({color}));
+  const m=new THREE.Mesh(BOX_G,pmat(color));m.scale.setScalar(.1);
   m.position.copy(p);scene.add(m);
-  parts.push({m,v:new THREE.Vector3((Math.random()-.5)*8,Math.random()*6,(Math.random()-.5)*8),life:.8});
+  parts.push({m,v:new THREE.Vector3((Math.random()-.5)*8,Math.random()*6,(Math.random()-.5)*8),life:.8,z:.1,shared:1});
  }
 }
 
+// fast "pop" death explosion: flash core, shock ring, sparks and hot chunks, one shared light (no shader recompiles)
+const fx=[],BOX_G=new THREE.BoxGeometry(1,1,1),SPH_G=new THREE.SphereGeometry(1,16,12),RING_G=new THREE.RingGeometry(.82,1,40),PMAT={};
+const boomLight=new THREE.PointLight(0xffc27a,0,14);scene.add(boomLight);let boomT=0,boomI=0;
+function pmat(c){return PMAT[c]||(PMAT[c]=new THREE.MeshBasicMaterial({color:c}))}
+function boom(p,color,sc=1){
+ const add=(geo,c,op,s0,s1,life)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));m.position.copy(p);m.scale.setScalar(s0);scene.add(m);fx.push({m,s0,s1,op,life,max:life});return m};
+ add(SPH_G,0xffffff,1,.15*sc,1.1*sc,.12);add(SPH_G,color,.85,.3*sc,1.9*sc,.22);
+ const r=add(RING_G,color,.9,.2*sc,3.2*sc,.28);r.lookAt(cam.getWorldPosition(new THREE.Vector3()));
+ boomLight.color.setHex(color).lerp(new THREE.Color(0xffffff),.5);boomLight.position.copy(p);boomI=7*sc;boomLight.intensity=boomI;boomT=.22;
+ for(let i=0;i<Math.round(22*sc);i++){const hot=i%3===0,m=new THREE.Mesh(BOX_G,pmat(hot?0xffe3a0:color)),z=hot?.05:.07+Math.random()*.1;m.scale.setScalar(z*sc);m.position.copy(p);scene.add(m);
+  const v=new THREE.Vector3(Math.random()-.5,Math.random()-.25,Math.random()-.5).normalize().multiplyScalar((hot?16:9)*(.6+Math.random()*.6)*sc);
+  parts.push({m,v,life:hot?.3:.5+Math.random()*.3,max:.8,z:z*sc,shared:1})}
+}
 const ray=new THREE.Raycaster();
 function shoot(){
  const w=cur();
@@ -574,20 +588,27 @@ function shoot(){
  const spread=(w.scope?(st.aim?0:.06):w.spread*(st.aim?.5:1))*(st.aim?1:1+(st.moving?.6:0)+(st.onGround?0:1.5))*(st.crouch?.65:1);
  const avH=[];if(mode==='mp')remotes.forEach(r=>{if(!r.dead)avH.push(...r.hit)});
  const targets=enemies.flatMap(e=>[e.shell,e.eye,e.ring]).concat(boxes.map(b=>b.mesh),avH);
- let hitAny=false;const pd=new Map();
+ let hitAny=false,headHit=false;const pd=new Map();
  for(let k=0;k<w.pel;k++){
   ray.setFromCamera({x:(Math.random()-.5)*spread*2,y:(Math.random()-.5)*spread*2},cam);
   const hit=ray.intersectObjects(targets,false)[0];
   if(!hit)continue;
   if(w.pel>1&&hit.distance>25)continue;
   const av=hit.object.userData.av;
-  if(av){hitAny=true;pd.set(av,(pd.get(av)||0)+w.dmg*10*(hit.object.userData.head?2:1)*(w.pel>1?Math.max(.3,1-hit.distance/25):1));burst(hit.point,av.col,5);continue}
+  if(av){hitAny=true;const hd=!!hit.object.userData.head;if(hd)headHit=true;pd.set(av,(pd.get(av)||0)+gunDmg(w,hit.distance,hd));burst(hit.point,av.col,5);continue}
   const e=enemies.find(e=>e.shell===hit.object||e.eye===hit.object||e.ring===hit.object);
-  if(e){hitAny=true;damage(e,w.dmg*(e.eye===hit.object?2:1))}else if(k<3)burst(hit.point,0xffb347,4);
+  if(e){hitAny=true;const hd=e.eye===hit.object;if(hd)headHit=true;damage(e,gunDmg(w,hit.distance,hd))}else if(k<3)burst(hit.point,0xffb347,4);
  }
- pd.forEach((d,av)=>{myHits.push({t:av.peer,d:Math.round(d),i:++mpSeq});if(myHits.length>10)myHits.shift()});if(pd.size)publish(true);
- if(hitAny){const h=$('hit');h.style.opacity=1;setTimeout(()=>h.style.opacity=0,90);play('hitmark',{vol:.55,vary:.02})}
+ pd.forEach((d,av)=>{d=Math.min(999,Math.round(d));myHits.push({t:av.peer,d,i:++mpSeq});if(myHits.length>10)myHits.shift();
+  if(!av.inv){av.pend.push({d,t:performance.now()});av.hpEst-=d;if(av.hpEst<=0&&!av.dead)avatarPop(av,true)}});if(pd.size)publish(true);
+ if(hitAny){const h=$('hit');h.classList.toggle('hs',headHit);h.style.opacity=1;setTimeout(()=>h.style.opacity=0,headHit?160:90);play('hitmark',{vol:headHit?.75:.55,rate:headHit?1.25:1,vary:.02})}
  if(w.scope&&st.aim){st.aim=false;setTimeout(()=>{if(mouseR&&cur().scope)st.aim=true},700)}
+}
+// body/head damage with distance falloff; hk weapons (sniper) kill outright on a head hit
+function gunDmg(w,dist,head){
+ if(head&&w.hk)return 999;
+ let f=1;if(w.pel>1)f=Math.max(.3,1-dist/25);else if(w.fall){const[a,b,m]=w.fall;f=dist<=a?1:dist>=b?m:1-(1-m)*(dist-a)/(b-a)}
+ return w.dmg*f*(head?w.hs:1);
 }
 function damage(e,d){
  if(!enemies.includes(e))return;
@@ -661,7 +682,7 @@ function explode(n){
   burst(p,0xffb347,40);burst(p,0xff4f6d,20);
   const l=new THREE.PointLight(0xff9a3c,6,25);l.position.copy(p);scene.add(l);setTimeout(()=>scene.remove(l),150);
   play3('explode',p,{vol:1.2,range:22,vary:.1});
-  if(!n.owner)enemies.slice().forEach(e=>{const d=e.m.position.distanceTo(p);if(d<7)damage(e,14*(1-d/7)+3)});
+  if(!n.owner)enemies.slice().forEach(e=>{const d=e.m.position.distanceTo(p);if(d<7)damage(e,180*(1-d/7)+40)});
   const pd=pos.distanceTo(p);if(pd<6)hurt(40*(1-pd/6)*(mode==='mp'?2:1),n.owner||'self');
   for(let i=0;i<6;i++)spawnSmoke(p.clone().add(new V3((Math.random()-.5)*1.5,Math.random(),(Math.random()-.5)*1.5)),3);
   st.shake=.5;
@@ -683,8 +704,8 @@ function explode(n){
 }
 function updNades(){$('nades').innerHTML=`수류탄 <b>${st.gren}</b> · 섬광탄 <b>${st.flashb}</b>`}
 function kill(e){
- burst(e.m.position,e.tank?0xb56bff:0xff4f6d,e.tank?30:16);
- play3('drone_die',e.m.position,{vol:.8,range:18,vary:.15});
+ boom(e.m.position.clone(),e.tank?0xb56bff:0xff4f6d,e.tank?1.5:1);
+ play3('drone_die',e.m.position,{vol:.8,range:18,vary:.15});play3('explode',e.m.position,{vol:e.tank?.5:.32,rate:e.tank?1.25:1.6,range:20,vary:.1});
  scene.remove(e.m);enemies.splice(enemies.indexOf(e),1);
  st.score+=e.tank?300:100;$('score').textContent=st.score;
  if(Math.random()<.15){st.hp=Math.min(100,st.hp+15);updHp()}
@@ -768,17 +789,18 @@ const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mq
 function mqttRoomNS(){
  return {join:name=>new Promise((res,rej)=>{
   const selfId=Math.random().toString(36).slice(2,10),base='neonarena-fps-k7/'+name.replace(/[^a-z0-9_-]/g,'')+'/';
-  let handler=null,cli=null,closed=false,resolved=false,myP={},lastSent=0,pend=null,bi=0;
+  let handler=null,cli=null,closed=false,resolved=false,myP={},lastSent=0,pend=null,bi=0,rtt=0,pq=0;const pT=new Map();
   const peers=new Map();
   const me=()=>({peer:selfId,sameTab:true,isMe:true,kind:'viewer',guest:false,by:null,presence:myP,updatedAt:Date.now()});
   peers.set(selfId,me());
   const emit=(j=[],u=[],l=[])=>{if(handler)handler({peers:[...peers.values()],joined:j,updated:u,left:l})};
   const upd=(id,p)=>{if(id===selfId||!/^[a-z0-9]{1,12}$/.test(id))return;const ex=peers.has(id),o={peer:id,sameTab:false,isMe:false,kind:'viewer',guest:false,by:null,presence:p&&typeof p==='object'&&!Array.isArray(p)?p:{},updatedAt:Date.now()};peers.set(id,o);emit(ex?[]:[o],ex?[o]:[])};
   const rm=id=>{const o=peers.get(id);if(o&&id!==selfId){peers.delete(id);emit([],[],[o])}};
-  const send=()=>{pend=null;lastSent=Date.now();if(cli&&cli.connected)cli.publish(base+'p/'+selfId,JSON.stringify(myP),{qos:0})};
+  const send=()=>{pend=null;lastSent=Date.now();if(cli&&cli.connected){const q=++pq;pT.set(q,performance.now());if(pT.size>40)pT.delete(pT.keys().next().value);cli.publish(base+'p/'+selfId,JSON.stringify({...myP,q}),{qos:0})}};
   const api={name,
-   // at most ~12 sends a second; the latest state wins
-   presence:async patch=>{myP={...myP,...patch};peers.set(selfId,me());const w=80-(Date.now()-lastSent);if(w<=0)send();else if(!pend)pend=setTimeout(send,w)},
+   // ~20 sends a second (shots and hits go out at once); the latest state wins
+   presence:async(patch,now)=>{myP={...myP,...patch};peers.set(selfId,me());const w=50-(Date.now()-lastSent);if(w<=0||now){clearTimeout(pend);send()}else if(!pend)pend=setTimeout(send,w)},
+   ping:()=>rtt,
    onPeers:h=>{handler=h;setTimeout(()=>emit([...peers.values()]),0);return()=>{handler=null}},
    leave:async()=>{if(closed)return;closed=true;clearInterval(wd);try{cli.publish(base+'l/'+selfId,'1');cli.end(false)}catch(e){}}};
   function connect(){
@@ -790,7 +812,8 @@ function mqttRoomNS(){
    const giveUp=setTimeout(bail,8000);c.on('close',bail);
    c.on('connect',()=>{ok=true;clearTimeout(giveUp);c.subscribe([base+'p/+',base+'l/+'],{qos:0},err=>{if(err)return;send();if(!resolved){resolved=true;res(api)}})});
    c.on('message',(t,buf)=>{if(closed)return;const parts=t.split('/'),kind=parts[parts.length-2],id=parts[parts.length-1];
-    if(kind==='l'){rm(id);return}if(buf.length>16000)return;try{upd(id,JSON.parse(buf.toString()))}catch(e){}});
+    if(kind==='l'){rm(id);return}if(buf.length>16000)return;let o;try{o=JSON.parse(buf.toString())}catch(e){return}
+    if(id===selfId){const t0=pT.get(o&&o.q);if(t0){pT.delete(o.q);const d=performance.now()-t0;rtt=rtt?rtt*.7+d*.3:d}return}upd(id,o)});
   }
   function next(){bi++;if(bi<BROKERS.length)connect();else if(!resolved){resolved=true;closed=true;rej(new Error('relay'))}}
   addEventListener('pagehide',()=>api.leave());
@@ -824,8 +847,14 @@ function makeAvatar(col,name){
  const mz=new THREE.Sprite(new THREE.SpriteMaterial({map:TX.core,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));mz.position.set(.08,.02,-.98);mz.scale.setScalar(.7);mz.visible=false;aim.add(mz);
  const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:nameTex(name,col),depthTest:false,transparent:true}));tag.position.y=2.15;tag.scale.set(1.4,.35,1);g.add(tag);
  g.traverse(o=>{if(o.isMesh)o.castShadow=true});
- const r={g,legs,lL,lR,top,head,aim,mz,tag,hit,tp:new V3(),yaw:0,pitch:0,eh:1.7,name,col,walk:0,flashT:0,dead:false,k:0,dc:0,w:3};
+ const r={g,legs,lL,lR,top,head,aim,mz,tag,hit,tp:new V3(),yaw:0,pitch:0,eh:1.7,name,col,walk:0,flashT:0,dead:false,k:0,dc:0,w:3,hpEst:100,pend:[],inv:0,popAt:0,popped:false,vel:new V3(),tpAt:0};
  hit.forEach(m=>m.userData.av=r);return r;
+}
+// blow an avatar up now; `predicted` means our own hit should have killed it and the server has not said so yet
+function avatarPop(r,predicted){
+ if(r.popped)return;r.popped=true;r.dead=true;r.popAt=predicted?performance.now():0;
+ const p=r.g.position.clone().add(new V3(0,1.1,0));boom(p,r.col,1.3);burst(p,r.col,10);
+ play3('explode',p,{vol:.4,rate:1.45,range:22,vary:.1});play3('drone_die',p,{vol:.6,rate:.8,range:18});
 }
 function setName(r,name){r.name=name;r.tag.material.map.dispose();r.tag.material.map=nameTex(name,r.col);r.tag.material.needsUpdate=true}
 function remoteShot(r){
@@ -844,9 +873,19 @@ function onRemote(p){
  let r=remotes.get(p.peer);
  if(!r){if(remotes.size>=15)return;r=makeAvatar(col,name);r.peer=p.peer;remotes.set(p.peer,r);r.lastHit=maxI(pr.h);r.lastNade=maxI(pr.g);r.lastS=num(pr.s);r.dc=num(pr.dc);r.g.position.set(num(pr.p[0]),num(pr.p[1])-1.7,num(pr.p[2]));feed(`${name} 님이 들어왔습니다`)}
  if(r.name!==name)setName(r,name);
- r.eh=Math.min(1.8,Math.max(.8,num(pr.e,1.7)));r.tp.set(num(pr.p[0]),num(pr.p[1])-r.eh,num(pr.p[2]));
+ r.eh=Math.min(1.8,Math.max(.8,num(pr.e,1.7)));
+ {const nt=new V3(num(pr.p[0]),num(pr.p[1])-r.eh,num(pr.p[2])),t=performance.now(),gap=(t-r.tpAt)/1000;
+  if(r.tpAt&&gap>.015&&gap<.5&&nt.distanceTo(r.tp)<4){r.vel.lerp(nt.clone().sub(r.tp).divideScalar(gap).clampLength(0,12),.6)}else r.vel.set(0,0,0);
+  if(nt.distanceTo(r.tp)>6)r.g.position.copy(nt);r.tp.copy(nt);r.tpAt=t}
+ r.inv=num(pr.iv);
  r.yaw=num(arr(pr.r)[0]);r.pitch=Math.max(-1.5,Math.min(1.5,num(arr(pr.r)[1])));r.w=Math.min(4,Math.max(0,pr.w|0));r.k=num(pr.k)|0;
- const dead=!!pr.dead;if(dead&&!r.dead)burst(r.g.position.clone().add(new V3(0,1,0)),col,30);r.dead=dead;
+ const dead=!!pr.dead;
+ if(dead){if(!r.popped)avatarPop(r,false);r.popAt=0;r.dead=true}
+ else if(r.popAt&&performance.now()-r.popAt<1500){/* our predicted kill: wait for their confirmation */}
+ else{r.dead=false;r.popped=false;r.popAt=0}
+ // their reported hp minus our hits still on the way to them
+ {const lim=performance.now()-(100+1.2*(MP&&MP.ping&&MP.ping()||200));r.pend=r.pend.filter(h=>h.t>lim);
+  if(!r.popAt&&!dead)r.hpEst=num(pr.hp,100)-r.pend.reduce((a,h)=>a+h.d,0)}
  for(const h of arr(pr.h))if(h&&num(h.i)>r.lastHit){r.lastHit=num(h.i);if(h.t===myPeer&&mode==='mp'&&!st.dead)hurt(Math.min(200,Math.max(0,num(h.d))),p.peer)}
  for(const g of arr(pr.g))if(g&&num(g.i)>r.lastNade){r.lastNade=num(g.i);spawnRemoteNade(g,p.peer)}
  if(num(pr.s)>r.lastS){r.lastS=num(pr.s);if(!dead)remoteShot(r)}
@@ -858,10 +897,10 @@ function onPeers(ch){
  for(const p of[...ch.joined,...ch.updated])if(!p.sameTab&&p.kind==='viewer')onRemote(p);
 }
 function publish(force){
- if(!MP||mode!=='mp')return;const t=performance.now();if(!force&&t-pubT<40)return;pubT=t;
- MP.presence({n:myName,c:myColor,p:[r2(pos.x),r2(pos.y),r2(pos.z)],r:[r2(st.yaw),r2(st.pitch+st.recP)],e:r2(st.eyeH),w:wi,hp:Math.max(0,Math.round(st.hp)),dead:!!st.dead,s:shotSeq,k:kills,dc:deaths,lk:lastKiller,h:myHits,g:myNades}).catch(()=>{});
+ if(!MP||mode!=='mp')return;const t=performance.now();if(!force&&t-pubT<30)return;pubT=t;
+ MP.presence({n:myName,c:myColor,p:[r2(pos.x),r2(pos.y),r2(pos.z)],r:[r2(st.yaw),r2(st.pitch+st.recP)],e:r2(st.eyeH),w:wi,hp:Math.max(0,Math.round(st.hp)),dead:!!st.dead,iv:st.inv>0?1:0,s:shotSeq,k:kills,dc:deaths,lk:lastKiller,h:myHits,g:myNades},!!force).catch(()=>{});
 }
-function updTop(){const m=mode==='mp';$('top').style.display=m?'none':'block';$('mptop').style.display=m?'block':'none';if(m)$('mptop').textContent=`데스매치 · 방 ${roomCode} · ${remotes.size+1}명 · 처치 ${kills} · 데스 ${deaths}`}
+function updTop(){const m=mode==='mp';$('top').style.display=m?'none':'block';$('mptop').style.display=m?'block':'none';if(m)$('mptop').textContent=`데스매치 · 방 ${roomCode} · ${remotes.size+1}명 · 처치 ${kills} · 데스 ${deaths}`+(MP&&MP.ping&&MP.ping()?` · 핑 ${Math.round(MP.ping())}ms`:'')}
 function showBoard(v){const b=$('board');v=v&&mode==='mp';b.style.display=v?'block':'none';if(!v)return;const rows=[{n:myName+' (나)',k:kills,d:deaths}];remotes.forEach(r=>rows.push({n:r.name,k:r.k,d:r.dc}));rows.sort((a,b)=>b.k-a.k);b.innerHTML='<h3>점수판</h3><table><tr><th>이름</th><th>처치</th><th>데스</th></tr>'+rows.map(r=>`<tr><td>${esc(r.n)}</td><td>${r.k|0}</td><td>${r.d|0}</td></tr>`).join('')+'</table>'}
 const SPAWNS=[[0,10],[27,27],[-27,27],[27,-27],[-27,-27],[0,-30],[34,-8],[-34,10]];
 function spawnPoint(){let best=SPAWNS[0],bd=-1;for(const s of SPAWNS){let md=99;remotes.forEach(r=>{if(!r.dead)md=Math.min(md,Math.hypot(r.g.position.x-s[0],r.g.position.z-s[1]))});md+=Math.random()*6;if(md>bd){bd=md;best=s}}return best}
@@ -1018,8 +1057,12 @@ function tick(){
  for(let i=parts.length-1;i>=0;i--){
   const p=parts[i];p.v.y-=15*dt;p.m.position.addScaledVector(p.v,dt);p.life-=dt;if(!p.keep)p.m.rotation.x+=dt*8;
   if(p.keep&&p.m.position.y<.03){p.m.position.y=.03;p.v.set(0,0,0);p.m.rotation.x=Math.PI/2}else if(p.keep)p.m.rotation.y+=dt*6;
-  if(p.life<=0){scene.remove(p.m);if(!p.keep)p.m.geometry.dispose();parts.splice(i,1)}
+  if(p.shared)p.m.scale.setScalar(p.z*Math.min(1,p.life/.25));
+  if(p.life<=0){scene.remove(p.m);if(!p.keep&&!p.shared){p.m.geometry.dispose();p.m.material.dispose()}parts.splice(i,1)}
  }
+ for(let i=fx.length-1;i>=0;i--){const f=fx[i];f.life-=dt;const k=1-Math.max(0,f.life)/f.max,e=1-(1-k)*(1-k)*(1-k);f.m.scale.setScalar(f.s0+(f.s1-f.s0)*e);f.m.material.opacity=f.op*(1-k);
+  if(f.life<=0){scene.remove(f.m);f.m.material.dispose();fx.splice(i,1)}}
+ if(boomT>0){boomT-=dt;boomLight.intensity=Math.max(0,boomT/.22)*boomI}else boomLight.intensity=0;
  // camera + weapon pose
  const w=cur(),now=clock.elapsedTime;
  const k1=a=>Math.min(1,dt*a);
@@ -1140,8 +1183,10 @@ function tick(){
  if(st.flashT>0){st.flashT-=dt;if(st.flashT<=0){flash.visible=false;flashLight.intensity=0}}
  for(let i=smokes.length-1;i>=0;i--){const s=smokes[i];s.life-=dt;s.m.position.addScaledVector(s.v,dt);s.v.multiplyScalar(1-dt*1.5);s.m.scale.setScalar(s.m.scale.x+dt*(.8+s.a*.6));s.m.material.opacity=.45*Math.min(1,s.a)*(s.life/s.max);if(s.life<=0){scene.remove(s.m);s.m.material.dispose();smokes.splice(i,1)}}
  for(let i=tracers.length-1;i>=0;i--){const t=tracers[i];t.life-=dt;if(t.life<=0){scene.remove(t.m);t.m.geometry.dispose();t.m.material.dispose();tracers.splice(i,1)}}
+ if(!window._pt)window._pt=new THREE.Vector3();const _pt=window._pt;
  remotes.forEach(r=>{
-  const g=r.g,before=g.position.clone();g.position.lerp(r.tp,Math.min(1,dt*14));
+  const g=r.g,before=g.position.clone(),age=Math.min(.15,(performance.now()-r.tpAt)/1000);
+  g.position.lerp(_pt.copy(r.tp).addScaledVector(r.vel,age),Math.min(1,dt*20));
   let dy=r.yaw-g.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));g.rotation.y+=dy*Math.min(1,dt*14);
   const spd=before.distanceTo(g.position)/Math.max(dt,1e-3);r.walk+=dt*spd*1.8;const sw=Math.min(1,spd/4)*.7;
   r.lL.rotation.x=Math.sin(r.walk)*sw;r.lR.rotation.x=-Math.sin(r.walk)*sw;
