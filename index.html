@@ -674,57 +674,47 @@ let myName='';try{myName=localStorage.getItem('neonFpsName')||''}catch(e){}
 if(!myName)myName='플레이어'+Math.floor(Math.random()*900+100);
 $('nm').value=myName;
 try{document.fonts.load('700 30px "BusanDandi"')}catch(e){}
-// Outside claude.ai there is no room capability: fall back to PeerJS (browser-to-browser, star around a host)
-function peerRoomNS(){
+// Outside claude.ai there is no room capability: relay presence through a public MQTT broker over WebSocket.
+// Every player only makes an outbound connection, so it works behind home routers and mobile data where P2P fails.
+const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+function mqttRoomNS(){
  return {join:name=>new Promise((res,rej)=>{
-  const selfId=Math.random().toString(36).slice(2,10),hostId='neonarena-'+name.replace(/[^a-z0-9_-]/g,'');
-  let stage='server',handler=null,peer=null,hostConn=null,isHost=false,closed=false,resolved=false,myP={},lastHost=Date.now();
-  const conns=new Map(),peers=new Map();
+  const selfId=Math.random().toString(36).slice(2,10),base='neonarena-fps-k7/'+name.replace(/[^a-z0-9_-]/g,'')+'/';
+  let handler=null,cli=null,closed=false,resolved=false,myP={},lastSent=0,pend=null,bi=0;
+  const peers=new Map();
   const me=()=>({peer:selfId,sameTab:true,isMe:true,kind:'viewer',guest:false,by:null,presence:myP,updatedAt:Date.now()});
   peers.set(selfId,me());
   const emit=(j=[],u=[],l=[])=>{if(handler)handler({peers:[...peers.values()],joined:j,updated:u,left:l})};
-  const upd=(id,p)=>{if(typeof id!=='string'||id===selfId||id.length>20)return;const ex=peers.has(id),o={peer:id,sameTab:false,isMe:false,kind:'viewer',guest:false,by:null,presence:p&&typeof p==='object'?p:{},updatedAt:Date.now()};peers.set(id,o);emit(ex?[]:[o],ex?[o]:[])};
+  const upd=(id,p)=>{if(id===selfId||!/^[a-z0-9]{1,12}$/.test(id))return;const ex=peers.has(id),o={peer:id,sameTab:false,isMe:false,kind:'viewer',guest:false,by:null,presence:p&&typeof p==='object'&&!Array.isArray(p)?p:{},updatedAt:Date.now()};peers.set(id,o);emit(ex?[]:[o],ex?[o]:[])};
   const rm=id=>{const o=peers.get(id);if(o&&id!==selfId){peers.delete(id);emit([],[],[o])}};
+  const send=()=>{pend=null;lastSent=Date.now();if(cli&&cli.connected)cli.publish(base+'p/'+selfId,JSON.stringify(myP),{qos:0})};
   const api={name,
-   presence:async patch=>{myP={...myP,...patch};peers.set(selfId,me());const m={t:'p',id:selfId,p:myP};if(isHost)conns.forEach(c=>c.open&&c.send(m));else if(hostConn&&hostConn.open)hostConn.send(m)},
+   // at most ~12 sends a second; the latest state wins
+   presence:async patch=>{myP={...myP,...patch};peers.set(selfId,me());const w=80-(Date.now()-lastSent);if(w<=0)send();else if(!pend)pend=setTimeout(send,w)},
    onPeers:h=>{handler=h;setTimeout(()=>emit([...peers.values()]),0);return()=>{handler=null}},
-   leave:async()=>{closed=true;try{peer&&peer.destroy()}catch(e){}}};
-  const done=()=>{if(!resolved){resolved=true;res(api)}},fail=m=>{if(!resolved){resolved=true;closed=true;try{peer&&peer.destroy()}catch(e){}rej(new Error(m))}};
-  const clearOthers=()=>[...peers.keys()].forEach(id=>id!==selfId&&rm(id));
-  function becomeHost(){
-   peer=new Peer(hostId,{debug:0});
-   peer.on('open',()=>{isHost=true;done()});
-   peer.on('connection',c=>{
-    c.on('open',()=>peers.forEach((o,id)=>c.send({t:'p',id,p:o.presence})));
-    c.on('data',m=>{if(!m||m.t!=='p'||typeof m.id!=='string')return;c._sid=m.id;conns.set(m.id,c);upd(m.id,m.p);conns.forEach(o=>{if(o!==c&&o.open)o.send(m)})});
-    c.on('close',()=>{if(!c._sid)return;conns.delete(c._sid);rm(c._sid);conns.forEach(o=>o.open&&o.send({t:'l',id:c._sid}))});
-   });
-   peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();becomeClient()}else fail(e.type)});
-   peer.on('disconnected',()=>{if(!closed&&!peer.destroyed)try{peer.reconnect()}catch(e){}});
+   leave:async()=>{if(closed)return;closed=true;clearInterval(wd);try{cli.publish(base+'l/'+selfId,'1');cli.end(false)}catch(e){}}};
+  function connect(){
+   if(closed)return;
+   const c=mqtt.connect(BROKERS[bi],{clientId:'na_'+selfId+'_'+Math.random().toString(36).slice(2,6),clean:true,keepalive:20,reconnectPeriod:2000,connectTimeout:7000,
+    will:{topic:base+'l/'+selfId,payload:'1',qos:0,retain:false}});
+   cli=c;let ok=false,moved=false;
+   const bail=()=>{if(ok||resolved||moved)return;moved=true;clearTimeout(giveUp);try{c.end(true)}catch(e){}next()};
+   const giveUp=setTimeout(bail,8000);c.on('close',bail);
+   c.on('connect',()=>{ok=true;clearTimeout(giveUp);c.subscribe([base+'p/+',base+'l/+'],{qos:0},err=>{if(err)return;send();if(!resolved){resolved=true;res(api)}})});
+   c.on('message',(t,buf)=>{if(closed)return;const parts=t.split('/'),kind=parts[parts.length-2],id=parts[parts.length-1];
+    if(kind==='l'){rm(id);return}if(buf.length>16000)return;try{upd(id,JSON.parse(buf.toString()))}catch(e){}});
   }
-  function becomeClient(){
-   isHost=false;peer=new Peer({debug:0});
-   peer.on('open',()=>{stage='p2p';
-    hostConn=peer.connect(hostId,{serialization:'json'});
-    hostConn.on('open',()=>{done();hostConn.send({t:'p',id:selfId,p:myP})});
-    hostConn.on('data',m=>{if(!m)return;lastHost=Date.now();if(m.t==='p')upd(m.id,m.p);else if(m.t==='l')rm(m.id)});
-    hostConn.on('close',()=>{if(closed)return;clearOthers();peer.destroy();setTimeout(()=>{if(!closed)becomeHost()},300+Math.random()*1200)});
-   });
-   peer.on('error',e=>{if(e.type==='peer-unavailable'){peer.destroy();setTimeout(()=>{if(!closed)becomeHost()},200+Math.random()*800)}else fail(e.type)});
-  }
-  addEventListener('pagehide',()=>{closed=true;try{peer&&peer.destroy()}catch(e){}});
-  const wd=setInterval(()=>{
-   if(closed){clearInterval(wd);return}const t=Date.now();
-   peers.forEach((o,id)=>{if(id===selfId||t-o.updatedAt<10000)return;rm(id);const c=isHost&&conns.get(id);if(c){conns.delete(id);try{c.close()}catch(e){}conns.forEach(x=>x.open&&x.send({t:'l',id}))}});
-   if(!isHost&&resolved&&hostConn&&t-lastHost>10000){lastHost=t;try{hostConn.close()}catch(e){}}
-  },1000);
-  becomeHost();setTimeout(()=>fail(stage==='p2p'?'p2p':'timeout'),15000);
+  function next(){bi++;if(bi<BROKERS.length)connect();else if(!resolved){resolved=true;closed=true;rej(new Error('relay'))}}
+  addEventListener('pagehide',()=>api.leave());
+  // keep-alive presence so new players see us, and drop players gone quiet
+  const wd=setInterval(()=>{if(closed)return;const t=Date.now();if(t-lastSent>1500)send();peers.forEach((o,id)=>{if(id!==selfId&&t-o.updatedAt>8000)rm(id)})},1000);
+  connect();
  })};
 }
 let p2p=false;
 function usePeerJS(){
- const sc=document.createElement('script');sc.src='https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js';
- sc.onload=()=>{roomNS=peerRoomNS();p2p=true;$('mpst').textContent='같은 방 코드를 넣은 사람끼리 만납니다. 방 코드를 처음 넣은 사람이 방장이 됩니다.'};
+ const sc=document.createElement('script');sc.src='https://unpkg.com/mqtt@5.18.0/dist/mqtt.min.js';
+ sc.onload=()=>{roomNS=mqttRoomNS();p2p=true;$('mpst').textContent='같은 방 코드를 넣은 사람끼리 만납니다.'};
  sc.onerror=()=>{$('mpst').textContent='멀티플레이 모듈을 불러오지 못했습니다.'};
  document.head.appendChild(sc);
 }
@@ -800,7 +790,7 @@ async function startMP(){
  const code=($('code').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g,'')||'main').slice(0,30);
  $('mpst').textContent='접속 중…';
  try{if(MP&&MP.name!=='fps-'+code){await MP.leave();MP=null;wired=null;clearRemotes()}if(!MP)MP=await roomNS.join('fps-'+code)}
- catch(e){MP=null;wired=null;$('mpst').textContent=(e&&e.message==='p2p'?'방은 찾았지만 방장과 직접 연결(P2P)이 되지 않았습니다. 회사·학교 망이나 원격 브라우저에서는 막힐 수 있어요. 다른 네트워크에서 다시 시도하세요.':'방에 들어가지 못했습니다. 잠시 뒤 다시 시도하세요.'+(p2p?' (연결 중계 서버 응답 없음)':''));document.exitPointerLock?.();return}
+ catch(e){MP=null;wired=null;$('mpst').textContent='방에 들어가지 못했습니다. 잠시 뒤 다시 시도하세요.'+(p2p?' (중계 서버에 연결하지 못함)':'');document.exitPointerLock?.();return}
  if(wired!==MP){wired=MP;MP.onPeers(onPeers,()=>feed('멀티플레이 연결이 끊겼습니다'))}
  roomCode=code;mode='mp';kills=0;deaths=0;lastKiller=null;$('mpst').textContent='';begin();publish(true);
 }
