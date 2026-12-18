@@ -145,7 +145,7 @@ const M={metal:new THREE.MeshStandardMaterial({color:0x2a2c33,metalness:.85,roug
  red:new THREE.MeshStandardMaterial({color:0xb3262e,metalness:.2,roughness:.5}),
  lens:new THREE.MeshStandardMaterial({color:0x3fd6ff,metalness:1,roughness:0,emissive:0x0a3040}),
  dot:new THREE.MeshBasicMaterial({color:0xff2e44})};
-function B(p,w,h,d,m,x,y,z,rx=0,ry=0,rz=0){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);p.add(o);return o}
+function B(p,w,h,d,m,x,y,z,rx=0,ry=0,rz=0){const o=new THREE.Mesh(ROUND?roundBox(w,h,d):new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);p.add(o);return o}
 function C(p,r,l,m,x,y,z,r2=r,seg=14){const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r2,l,seg),m);o.rotation.x=Math.PI/2;o.position.set(x,y,z);p.add(o);return o}
 function G(p,x=0,y=0,z=0){const g=new THREE.Group();g.position.set(x,y,z);p.add(g);return g}
 function ring(p,r,t,m,x,y,z){const o=new THREE.Mesh(new THREE.TorusGeometry(r,t,8,24),m);o.position.set(x,y,z);p.add(o);return o}
@@ -241,8 +241,121 @@ const W=[
  {name:'저격총',build:buildSniper,dmg:12,rate:1.4,mag:5,rl:2.6,auto:false,spread:0,pel:1,kick:2.4,rec:[.09,.01],snd:[70,.5],scope:1}
 ];
 const gun=new THREE.Group();gun.scale.setScalar(.6);cam.add(gun);
-W.forEach(w=>{
- const grp=new THREE.Group();Object.assign(w,w.build(grp));
+// ---- gun detail: rounded parts, surface textures, reflections, small parts
+let ROUND=false;
+function rrShape(w,h,r){const s=new THREE.Shape(),x=-w/2,y=-h/2;r=Math.max(1e-4,Math.min(r,w/2-1e-5,h/2-1e-5));s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+h-r);s.quadraticCurveTo(x+w,y+h,x+w-r,y+h);s.lineTo(x+r,y+h);s.quadraticCurveTo(x,y+h,x,y+h-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s}
+const rbCache=new Map();
+function roundBox(w,h,d){
+ const k=[w,h,d].map(v=>v.toFixed(4)).join();let g=rbCache.get(k);if(g)return g;
+ const m=Math.min(w,h,d),bv=Math.min(m*.22,.006);
+ if(m<.004||bv<.0006){g=new THREE.BoxGeometry(w,h,d)}else{
+  g=new THREE.ExtrudeGeometry(rrShape(w-2*bv,h-2*bv,Math.min(w,h)*.12),{depth:Math.max(1e-4,d-2*bv),bevelEnabled:true,bevelThickness:bv,bevelSize:bv,bevelSegments:2,curveSegments:3});
+  g.translate(0,0,-(d-2*bv)/2);g.computeVertexNormals();
+ }
+ rbCache.set(k,g);return g;
+}
+function noiseTex(n,fn,rep){const c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d'),id=g.createImageData(n,n);for(let i=0;i<n*n;i++){const v=fn(i%n,(i/n)|0);id.data[i*4]=id.data[i*4+1]=id.data[i*4+2]=v;id.data[i*4+3]=255}g.putImageData(id,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);return t}
+const TXT={stip:noiseTex(128,()=>120+Math.random()*135,45)};
+{const rows=Array.from({length:256},()=>Math.random());TXT.brush=noiseTex(256,(x,y)=>95+rows[y]*110+Math.random()*25,9)}
+TXT.wear=noiseTex(128,(x,y)=>{const v=Math.sin(x*.21)*Math.sin(y*.17)+Math.sin(x*.05+y*.09);return 120+v*40+Math.random()*30},14);
+// sunset reflections from the sky dome
+const envMap=(()=>{try{const c=document.createElement('canvas');c.width=512;c.height=256;const g=c.getContext('2d');
+ const gr=g.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#2a1d48');gr.addColorStop(.35,'#a04a6a');gr.addColorStop(.49,'#ffb27a');gr.addColorStop(.5,'#3a2430');gr.addColorStop(1,'#140c12');
+ g.fillStyle=gr;g.fillRect(0,0,512,256);const sg=g.createRadialGradient(140,112,0,140,112,46);sg.addColorStop(0,'rgba(255,240,215,1)');sg.addColorStop(1,'rgba(255,180,120,0)');g.fillStyle=sg;g.fillRect(80,60,120,100);
+ g.fillStyle='rgba(255,90,140,.5)';for(let i=0;i<6;i++)g.fillRect(i*86+20,120,40,6);
+ const t=new THREE.CanvasTexture(c);t.mapping=THREE.EquirectangularReflectionMapping;t.encoding=THREE.sRGBEncoding;
+ const pm=new THREE.PMREMGenerator(renderer);const e=pm.fromEquirectangular(t).texture;pm.dispose();t.dispose();return e}catch(e){console.warn(e);return null}})();
+Object.assign(M.metal,{roughnessMap:TXT.brush,envMap,envMapIntensity:1.1,roughness:.38});
+Object.assign(M.dark,{roughnessMap:TXT.wear,envMap,envMapIntensity:.55,color:new THREE.Color(0x18191d),roughness:.55,metalness:.55});
+Object.assign(M.poly,{bumpMap:TXT.stip,bumpScale:.0025,roughnessMap:TXT.stip,envMap,envMapIntensity:.25,roughness:.9});
+[M.tan,M.olive].forEach(m=>Object.assign(m,{roughnessMap:TXT.wear,envMap,envMapIntensity:.3}));
+Object.assign(M.wood,{envMap,envMapIntensity:.45,roughness:.42});
+M.brass.envMap=envMap;M.red.envMap=envMap;M.red.envMapIntensity=.4;
+M.glass=new THREE.MeshStandardMaterial({color:0x10304a,metalness:1,roughness:.04,envMap,envMapIntensity:1.6,transparent:true,opacity:.55});
+M.steel=new THREE.MeshStandardMaterial({color:0xb8bac0,metalness:1,roughness:.2,envMap,envMapIntensity:1.2,roughnessMap:TXT.brush});
+M.hole=new THREE.MeshStandardMaterial({color:0x050506,roughness:1});
+M.rubber=new THREE.MeshStandardMaterial({color:0x1d1d20,roughness:.95,bumpMap:TXT.stip,bumpScale:.002});
+// small-part helpers
+function pinX(p,x,y,z,len,r,m=M.steel){const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,12),m);o.rotation.z=Math.PI/2;o.position.set(x,y,z);p.add(o);return o}
+function capY(p,r,l,m,x,y,z){const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,16),m);o.position.set(x,y,z);p.add(o);return o}
+function knurl(p,r,len,n,m,x,y,z,axis='z'){for(let i=0;i<n;i++){const t=new THREE.Mesh(new THREE.TorusGeometry(r,r*.06,4,20),m);const o=-len/2+len*(i+.5)/n;if(axis==='z'){t.position.set(x,y,z+o)}else{t.rotation.x=Math.PI/2;t.position.set(x,y+o,z)}p.add(t)}}
+function screw(p,x,y,z,side=1){const s=pinX(p,x,y,z,.004,.0045,M.steel);const sl=B(p,.0012,.007,.0012,M.hole,x+side*.0021,y,z);return s}
+const DETAIL=[
+ // pistol
+ (g,o)=>{const s=o.bolt;
+  for(let i=0;i<4;i++)B(s,.064,.04,.004,M.dark,0,-.002,-.128+i*.011);
+  B(s,.004,.008,.05,M.steel,.032,.014,-.02);
+  B(s,.026,.006,.05,M.brass,.006,.031,-.02);
+  B(s,.034,.003,.012,M.hole,0,.029,.105);
+  for(let i=0;i<3;i++)B(g,.036,.004,.007,M.hole,0,-.029,-.105+i*.02);
+  B(g,.004,.01,.026,M.steel,.031,.004,-.055);B(g,.004,.008,.045,M.steel,.031,.016,.02);B(g,.004,.009,.009,M.steel,.031,.018,.045);
+  pinX(g,0,-.004,-.035,.062,.0035);pinX(g,0,-.004,.03,.062,.0035);
+  B(g,.04,.016,.04,M.poly,0,-.005,.15,-.3);
+  B(g,.004,.022,.004,M.dark,0,-.03,.009,.25);
+ },
+ // smg
+ (g,o)=>{
+  B(g,.004,.03,.07,M.hole,.036,.02,-.02);B(g,.002,.028,.068,M.metal,.038,.02,-.02);
+  B(g,.004,.012,.022,M.steel,.037,-.02,.08);B(g,.004,.012,.022,M.steel,-.037,-.02,.08);
+  pinX(g,0,-.01,-.13,.074,.004);pinX(g,0,-.01,.12,.074,.004);screw(g,.036,.03,-.12);screw(g,-.036,.03,.12,-1);
+  knurl(g,.0372,.18,9,M.dark,0,.01,-.42);
+  const ec=C(g,.033,.012,M.steel,0,.01,-.535);
+  B(g,.008,.012,.02,M.steel,-.037,.0,-.06);
+  for(let i=0;i<3;i++)B(g,.002,.008,.03,M.hole,.0365,-.005,-.2+i*.04-.02);
+  for(let i=0;i<4;i++)B(g,.062,.012,.004,M.rubber,0,-.03+i*.018,.441);
+  if(o.magObj)for(let i=0;i<5;i++)B(o.magObj,.04,.003,.06,M.metal,0,-.03-i*.04,0);
+ },
+ // shotgun
+ (g,o)=>{
+  B(g,.012,.005,.6,M.dark,0,.058,-.46);for(let i=0;i<10;i++)B(g,.008,.006,.008,M.dark,0,.0535,-.2-i*.058);
+  B(g,.03,.004,.1,M.hole,0,-.051,.0);B(g,.026,.002,.09,M.steel,0,-.053,.0);
+  pinX(g,0,.028,.13,.084,.005);pinX(g,0,-.02,-.08,.084,.0045);pinX(g,0,-.02,.08,.084,.0045);
+  B(g,.083,.002,.26,M.steel,0,.032,0);B(g,.083,.002,.26,M.steel,0,-.032,0);
+  screw(g,.041,.03,-.11);screw(g,.041,.03,.11);
+  for(let i=0;i<5;i++)B(g,.072,.004,.024,M.rubber,0,-.02-i*.028,.474,-.12);
+  capY(g,.009,.004,M.steel,0,.065,-.12);
+  C(g,.03,.02,M.steel,0,-.025,-.68);
+ },
+ // rifle
+ (g,o)=>{
+  B(g,.004,.022,.065,M.hole,.035,.052,0);B(g,.002,.02,.06,M.dark,.0365,.05,.0);pinX(g,.0365,.038,0,.004,.002);
+  C(g,.009,.03,M.steel,.033,.072,.105);
+  B(g,.004,.012,.026,M.steel,.034,-.003,.1);B(g,.004,.012,.026,M.steel,-.034,-.003,.1);
+  capY(g,.007,.004,M.steel,.034,-.02,-.05).rotation.z=Math.PI/2;
+  B(g,.004,.022,.032,M.steel,-.035,.025,-.03);
+  pinX(g,0,.005,-.11,.07,.0045);pinX(g,0,.005,.15,.07,.0045);
+  for(const sx of[-1,1])for(let i=0;i<4;i++)B(g,.002,.014,.032,M.hole,sx*.038,.03,-.45+i*.068);
+  B(g,.042,.032,.036,M.dark,0,.045,-.5);B(g,.006,.04,.006,M.dark,0,.105,-.5);B(g,.004,.03,.004,M.dark,.012,.098,-.5);B(g,.004,.03,.004,M.dark,-.012,.098,-.5);
+  B(g,.03,.028,.012,M.dark,0,.112,.15);B(g,.006,.012,.004,M.hole,0,.12,.15);
+  for(const sx of[-1,1])for(let i=0;i<3;i++)B(g,.002,.01,.012,M.hole,sx*.027,.045,-.68-i*.018);
+  B(g,.012,.012,.07,M.dark,0,-.06,.31);capY(g,.009,.012,M.steel,.032,.0,.4).rotation.z=Math.PI/2;
+  const sg=g.children.find(c=>c.isGroup&&Math.abs(c.position.y-.1)<1e-6);
+  if(sg){const gl=new THREE.Mesh(new THREE.CircleGeometry(.024,24),M.glass);gl.position.set(0,.05,-.035);sg.add(gl)}
+  if(o.magObj){for(let i=0;i<3;i++)B(o.magObj,.042,.004,.07,M.metal,0,-.03-i*.03,-.004*i,-.1);B(o.magObj,.002,.06,.05,M.hole,.0205,-.07,0,-.1)}
+ },
+ // sniper
+ (g,o)=>{
+  for(let i=0;i<10;i++)B(g,.04,.006,.012,M.dark,0,.048,-.15+i*.03);
+  B(g,.03,.012,.34,M.dark,0,.043,0);
+  for(const sx of[-1,1])for(let i=0;i<3;i++)B(g,.002,.022,.014,M.hole,sx*.0255,.015,-.975-i*.025);
+  const sc=g.children.find(c=>c.isGroup&&Math.abs(c.position.y-.14)<1e-6);
+  if(sc){knurl(sc,.031,.05,6,M.metal,0,0,.15);
+   const t1=capY(sc,.02,.03,M.dark,0,.052,0);knurl(sc,.0205,.026,5,M.metal,0,.052,0,'y');
+   const t2=capY(sc,.02,.03,M.dark,.052,0,0);t2.rotation.z=Math.PI/2;
+   const gl=new THREE.Mesh(new THREE.CircleGeometry(.044,28),M.glass);gl.position.z=-.284;gl.rotation.y=Math.PI;sc.add(gl);
+   const gl2=new THREE.Mesh(new THREE.CircleGeometry(.03,24),M.glass);gl2.position.z=.262;sc.add(gl2);
+   C(sc,.031,.012,M.steel,0,0,-.2);}
+  screw(g,.04,-.04,-.25);screw(g,.04,-.04,-.5);screw(g,.04,-.02,.25);
+  pinX(g,0,-.07,.04,.08,.005);
+  B(g,.075,.012,.02,M.steel,0,-.115,.08);
+  for(let i=0;i<5;i++)B(g,.077,.004,.026,M.rubber,0,-.11+i*.03,.58);
+  capY(g,.008,.03,M.steel,.035,.07,.36).rotation.z=Math.PI/2;
+  const k=o.bolt.children.find(c=>c.geometry&&c.geometry.type==='SphereGeometry');if(k){k.scale.set(1.2,1.2,1.4);knurl(o.bolt,.0195,.02,3,M.metal,.09,0,.04)}
+ }
+];
+const vmLight=new THREE.PointLight(0xffd9c2,.45,1.6);vmLight.position.set(-.25,.25,.15);cam.add(vmLight);
+W.forEach((w,wi0)=>{
+ const grp=new THREE.Group();ROUND=true;Object.assign(w,w.build(grp));try{DETAIL[wi0](grp,w)}catch(e){console.warn(e)}ROUND=false;
  grp.traverse(o=>{if(o.isMesh)o.castShadow=false});
  grp.visible=false;w.model=grp;gun.add(grp);
  [w.magObj,w.bolt,w.shell].forEach(o=>o&&(o.userData.base=o.position.clone()));
