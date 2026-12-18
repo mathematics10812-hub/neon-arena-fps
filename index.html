@@ -678,7 +678,7 @@ try{document.fonts.load('700 30px "BusanDandi"')}catch(e){}
 function peerRoomNS(){
  return {join:name=>new Promise((res,rej)=>{
   const selfId=Math.random().toString(36).slice(2,10),hostId='neonarena-'+name.replace(/[^a-z0-9_-]/g,'');
-  let handler=null,peer=null,hostConn=null,isHost=false,closed=false,resolved=false,myP={},lastHost=Date.now();
+  let stage='server',handler=null,peer=null,hostConn=null,isHost=false,closed=false,resolved=false,myP={},lastHost=Date.now();
   const conns=new Map(),peers=new Map();
   const me=()=>({peer:selfId,sameTab:true,isMe:true,kind:'viewer',guest:false,by:null,presence:myP,updatedAt:Date.now()});
   peers.set(selfId,me());
@@ -704,7 +704,7 @@ function peerRoomNS(){
   }
   function becomeClient(){
    isHost=false;peer=new Peer({debug:0});
-   peer.on('open',()=>{
+   peer.on('open',()=>{stage='p2p';
     hostConn=peer.connect(hostId,{serialization:'json'});
     hostConn.on('open',()=>{done();hostConn.send({t:'p',id:selfId,p:myP})});
     hostConn.on('data',m=>{if(!m)return;lastHost=Date.now();if(m.t==='p')upd(m.id,m.p);else if(m.t==='l')rm(m.id)});
@@ -718,7 +718,7 @@ function peerRoomNS(){
    peers.forEach((o,id)=>{if(id===selfId||t-o.updatedAt<10000)return;rm(id);const c=isHost&&conns.get(id);if(c){conns.delete(id);try{c.close()}catch(e){}conns.forEach(x=>x.open&&x.send({t:'l',id}))}});
    if(!isHost&&resolved&&hostConn&&t-lastHost>10000){lastHost=t;try{hostConn.close()}catch(e){}}
   },1000);
-  becomeHost();setTimeout(()=>fail('timeout'),15000);
+  becomeHost();setTimeout(()=>fail(stage==='p2p'?'p2p':'timeout'),15000);
  })};
 }
 let p2p=false;
@@ -800,7 +800,7 @@ async function startMP(){
  const code=($('code').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g,'')||'main').slice(0,30);
  $('mpst').textContent='접속 중…';
  try{if(MP&&MP.name!=='fps-'+code){await MP.leave();MP=null;wired=null;clearRemotes()}if(!MP)MP=await roomNS.join('fps-'+code)}
- catch(e){MP=null;wired=null;$('mpst').textContent='방에 들어가지 못했습니다. 잠시 뒤 다시 시도하세요.'+(p2p?' (연결 중계 서버 응답 없음)':'');document.exitPointerLock?.();return}
+ catch(e){MP=null;wired=null;$('mpst').textContent=(e&&e.message==='p2p'?'방은 찾았지만 방장과 직접 연결(P2P)이 되지 않았습니다. 회사·학교 망이나 원격 브라우저에서는 막힐 수 있어요. 다른 네트워크에서 다시 시도하세요.':'방에 들어가지 못했습니다. 잠시 뒤 다시 시도하세요.'+(p2p?' (연결 중계 서버 응답 없음)':''));document.exitPointerLock?.();return}
  if(wired!==MP){wired=MP;MP.onPeers(onPeers,()=>feed('멀티플레이 연결이 끊겼습니다'))}
  roomCode=code;mode='mp';kills=0;deaths=0;lastKiller=null;$('mpst').textContent='';begin();publish(true);
 }
