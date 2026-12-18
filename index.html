@@ -789,20 +789,58 @@ const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mq
 function mqttRoomNS(){
  return {join:name=>new Promise((res,rej)=>{
   const selfId=Math.random().toString(36).slice(2,10),base='neonarena-fps-k7/'+name.replace(/[^a-z0-9_-]/g,'')+'/';
-  let handler=null,cli=null,closed=false,resolved=false,myP={},lastSent=0,pend=null,bi=0,rtt=0,pq=0;const pT=new Map();
+  let handler=null,cli=null,closed=false,resolved=false,myP={},lastSent=0,lastMq=0,pend=null,bi=0,rtt=0,pq=0;const pT=new Map();
+  // direct WebRTC data channels between players (the broker only carries the handshake); the broker stays as the fallback path
+  const ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']},{urls:'stun:stun.cloudflare.com:3478'}]};
+  const links=new Map(),lastQ=new Map(),failedAt=new Map(),early=new Map(),okId=id=>/^[a-z0-9]{1,12}$/.test(id)&&id!==selfId;
+  const sig=(to,o)=>{if(cli&&cli.connected)cli.publish(base+'s/'+to,JSON.stringify({...o,f:selfId}),{qos:1})};
+  const openL=L=>L&&L.dc&&L.dc.readyState==='open';
+  function drop(id,fail){const L=links.get(id);if(!L)return;links.delete(id);try{L.pc.close()}catch(e){}if(fail)failedAt.set(id,Date.now())}
+  function link(id,init){
+   if(closed||!window.RTCPeerConnection)return null;
+   const pc=new RTCPeerConnection(ICE),L={pc,dc:null,rtt:0,cand:early.get(id)||[],t:Date.now(),init};early.delete(id);links.set(id,L);
+   pc.onicecandidate=e=>{if(e.candidate)sig(id,{k:'ice',c:e.candidate.toJSON?e.candidate.toJSON():e.candidate})};
+   pc.onconnectionstatechange=()=>{if(links.get(id)===L&&(pc.connectionState==='failed'||pc.connectionState==='closed'))drop(id,1)};
+   const wire=dc=>{L.dc=dc;dc.onmessage=e=>onDC(id,L,e.data)};
+   const flush=()=>L.cand.splice(0).forEach(c=>pc.addIceCandidate(c).catch(()=>{}));L.flush=flush;
+   if(init){wire(pc.createDataChannel('g',{ordered:false,maxRetransmits:0}));
+    pc.createOffer().then(o=>pc.setLocalDescription(o)).then(()=>sig(id,{k:'offer',d:pc.localDescription})).catch(()=>drop(id,1))}
+   else pc.ondatachannel=e=>wire(e.channel);
+   return L;
+  }
+  function onSig(o){
+   if(!o||typeof o!=='object'||!okId(String(o.f)))return;const id=o.f;let L=links.get(id);
+   if(o.k==='offer'&&o.d){if(L)drop(id);L=link(id,false);if(!L)return;
+    L.pc.setRemoteDescription(o.d).then(()=>{L.flush();return L.pc.createAnswer()}).then(a=>L.pc.setLocalDescription(a)).then(()=>sig(id,{k:'answer',d:L.pc.localDescription})).catch(()=>drop(id,1))}
+   else if(o.k==='answer'&&o.d){if(L&&L.init&&!L.pc.currentRemoteDescription)L.pc.setRemoteDescription(o.d).then(()=>L.flush()).catch(()=>drop(id,1))}
+   else if(o.k==='ice'&&o.c){if(!L){const a=early.get(id)||[];if(a.length<40)a.push(o.c);early.set(id,a)}else if(L.pc.remoteDescription)L.pc.addIceCandidate(o.c).catch(()=>{});else L.cand.push(o.c)}
+  }
+  function onDC(id,L,data){
+   if(closed||typeof data!=='string'||data.length>16000)return;let o;try{o=JSON.parse(data)}catch(e){return}
+   if(!o||typeof o!=='object'||Array.isArray(o))return;
+   if(o.pi!==undefined){try{L.dc.send(JSON.stringify({po:o.pi}))}catch(e){}return}
+   if(o.po!==undefined){const d=performance.now()-num(o.po);if(d>=0&&d<5000)L.rtt=L.rtt?L.rtt*.7+d*.3:d;return}
+   accept(id,o);
+  }
+  // the same state can arrive by both paths: keep only newer snapshots
+  function accept(id,o){if(o&&o.q!==undefined){const q=num(o.q),lq=lastQ.get(id)||0;if(q<=lq&&q>lq-1e5)return;lastQ.set(id,q)}upd(id,o)}
   const peers=new Map();
   const me=()=>({peer:selfId,sameTab:true,isMe:true,kind:'viewer',guest:false,by:null,presence:myP,updatedAt:Date.now()});
   peers.set(selfId,me());
   const emit=(j=[],u=[],l=[])=>{if(handler)handler({peers:[...peers.values()],joined:j,updated:u,left:l})};
   const upd=(id,p)=>{if(id===selfId||!/^[a-z0-9]{1,12}$/.test(id))return;const ex=peers.has(id),o={peer:id,sameTab:false,isMe:false,kind:'viewer',guest:false,by:null,presence:p&&typeof p==='object'&&!Array.isArray(p)?p:{},updatedAt:Date.now()};peers.set(id,o);emit(ex?[]:[o],ex?[o]:[])};
-  const rm=id=>{const o=peers.get(id);if(o&&id!==selfId){peers.delete(id);emit([],[],[o])}};
-  const send=()=>{pend=null;lastSent=Date.now();if(cli&&cli.connected){const q=++pq;pT.set(q,performance.now());if(pT.size>40)pT.delete(pT.keys().next().value);cli.publish(base+'p/'+selfId,JSON.stringify({...myP,q}),{qos:0})}};
+  const rm=id=>{const o=peers.get(id);drop(id);lastQ.delete(id);if(o&&id!==selfId){peers.delete(id);emit([],[],[o])}};
+  const send=()=>{pend=null;lastSent=Date.now();const q=++pq,js=JSON.stringify({...myP,q});let all=true;
+   peers.forEach((o,id)=>{if(id===selfId)return;const L=links.get(id);if(openL(L)){try{L.dc.send(js)}catch(e){all=false}}else all=false});
+   // the broker copy is the fallback: every update while anyone lacks a direct link, else about once a second
+   if(cli&&cli.connected&&(!all||lastSent-lastMq>900)){lastMq=lastSent;pT.set(q,performance.now());if(pT.size>40)pT.delete(pT.keys().next().value);cli.publish(base+'p/'+selfId,js,{qos:0})}};
   const api={name,
    // ~20 sends a second (shots and hits go out at once); the latest state wins
    presence:async(patch,now)=>{myP={...myP,...patch};peers.set(selfId,me());const w=50-(Date.now()-lastSent);if(w<=0||now){clearTimeout(pend);send()}else if(!pend)pend=setTimeout(send,w)},
-   ping:()=>rtt,
+   ping:()=>{const r=[...links.values()].filter(L=>openL(L)&&L.rtt).map(L=>L.rtt);return r.length?r.reduce((a,b)=>a+b)/r.length:rtt},
+   direct:()=>{let n=0,t=0;peers.forEach((o,id)=>{if(id!==selfId){t++;if(openL(links.get(id)))n++}});return[n,t]},
    onPeers:h=>{handler=h;setTimeout(()=>emit([...peers.values()]),0);return()=>{handler=null}},
-   leave:async()=>{if(closed)return;closed=true;clearInterval(wd);try{cli.publish(base+'l/'+selfId,'1');cli.end(false)}catch(e){}}};
+   leave:async()=>{if(closed)return;closed=true;clearInterval(wd);links.forEach((L,id)=>drop(id));try{cli.publish(base+'l/'+selfId,'1');cli.end(false)}catch(e){}}};
   function connect(){
    if(closed)return;
    const c=mqtt.connect(BROKERS[bi],{clientId:'na_'+selfId+'_'+Math.random().toString(36).slice(2,6),clean:true,keepalive:20,reconnectPeriod:2000,connectTimeout:7000,
@@ -810,15 +848,20 @@ function mqttRoomNS(){
    cli=c;let ok=false,moved=false;
    const bail=()=>{if(ok||resolved||moved)return;moved=true;clearTimeout(giveUp);try{c.end(true)}catch(e){}next()};
    const giveUp=setTimeout(bail,8000);c.on('close',bail);
-   c.on('connect',()=>{ok=true;clearTimeout(giveUp);c.subscribe([base+'p/+',base+'l/+'],{qos:0},err=>{if(err)return;send();if(!resolved){resolved=true;res(api)}})});
+   c.on('connect',()=>{ok=true;clearTimeout(giveUp);c.subscribe({[base+'p/+']:{qos:0},[base+'l/+']:{qos:0},[base+'s/'+selfId]:{qos:1}},err=>{if(err)return;send();if(!resolved){resolved=true;res(api)}})});
    c.on('message',(t,buf)=>{if(closed)return;const parts=t.split('/'),kind=parts[parts.length-2],id=parts[parts.length-1];
     if(kind==='l'){rm(id);return}if(buf.length>16000)return;let o;try{o=JSON.parse(buf.toString())}catch(e){return}
-    if(id===selfId){const t0=pT.get(o&&o.q);if(t0){pT.delete(o.q);const d=performance.now()-t0;rtt=rtt?rtt*.7+d*.3:d}return}upd(id,o)});
+    if(kind==='s'){if(id===selfId)onSig(o);return}
+    if(id===selfId){const t0=pT.get(o&&o.q);if(t0){pT.delete(o.q);const d=performance.now()-t0;rtt=rtt?rtt*.7+d*.3:d}return}accept(id,o)});
   }
   function next(){bi++;if(bi<BROKERS.length)connect();else if(!resolved){resolved=true;closed=true;rej(new Error('relay'))}}
   addEventListener('pagehide',()=>api.leave());
   // keep-alive presence so new players see us, and drop players gone quiet
-  const wd=setInterval(()=>{if(closed)return;const t=Date.now();if(t-lastSent>1500)send();peers.forEach((o,id)=>{if(id!==selfId&&t-o.updatedAt>8000)rm(id)})},1000);
+  const wd=setInterval(()=>{if(closed)return;const t=Date.now();if(t-lastSent>1500)send();peers.forEach((o,id)=>{if(id!==selfId&&t-o.updatedAt>8000)rm(id)});
+   peers.forEach((o,id)=>{if(id===selfId)return;const L=links.get(id);
+    if(L){if(openL(L)){try{L.dc.send(JSON.stringify({pi:performance.now()}))}catch(e){}}else if(t-L.t>12000)drop(id,1)}
+    // the lower id starts the handshake; after a failure wait before trying again
+    else if(selfId<id&&cli&&cli.connected&&t-(failedAt.get(id)||0)>15000)link(id,true)})},1000);
   connect();
  })};
 }
@@ -900,7 +943,7 @@ function publish(force){
  if(!MP||mode!=='mp')return;const t=performance.now();if(!force&&t-pubT<30)return;pubT=t;
  MP.presence({n:myName,c:myColor,p:[r2(pos.x),r2(pos.y),r2(pos.z)],r:[r2(st.yaw),r2(st.pitch+st.recP)],e:r2(st.eyeH),w:wi,hp:Math.max(0,Math.round(st.hp)),dead:!!st.dead,iv:st.inv>0?1:0,s:shotSeq,k:kills,dc:deaths,lk:lastKiller,h:myHits,g:myNades},!!force).catch(()=>{});
 }
-function updTop(){const m=mode==='mp';$('top').style.display=m?'none':'block';$('mptop').style.display=m?'block':'none';if(m)$('mptop').textContent=`데스매치 · 방 ${roomCode} · ${remotes.size+1}명 · 처치 ${kills} · 데스 ${deaths}`+(MP&&MP.ping&&MP.ping()?` · 핑 ${Math.round(MP.ping())}ms`:'')}
+function updTop(){const m=mode==='mp';$('top').style.display=m?'none':'block';$('mptop').style.display=m?'block':'none';if(m)$('mptop').textContent=`데스매치 · 방 ${roomCode} · ${remotes.size+1}명 · 처치 ${kills} · 데스 ${deaths}`+(MP&&MP.ping&&MP.ping()?` · 핑 ${Math.round(MP.ping())}ms`+(MP.direct?(([n,t])=>t?(n===t?' (직접 연결)':n?` (직접 ${n}/${t})`:' (중계)'):'')(MP.direct()):''):'')}
 function showBoard(v){const b=$('board');v=v&&mode==='mp';b.style.display=v?'block':'none';if(!v)return;const rows=[{n:myName+' (나)',k:kills,d:deaths}];remotes.forEach(r=>rows.push({n:r.name,k:r.k,d:r.dc}));rows.sort((a,b)=>b.k-a.k);b.innerHTML='<h3>점수판</h3><table><tr><th>이름</th><th>처치</th><th>데스</th></tr>'+rows.map(r=>`<tr><td>${esc(r.n)}</td><td>${r.k|0}</td><td>${r.d|0}</td></tr>`).join('')+'</table>'}
 const SPAWNS=[[0,10],[27,27],[-27,27],[27,-27],[-27,-27],[0,-30],[34,-8],[-34,10]];
 function spawnPoint(){let best=SPAWNS[0],bd=-1;for(const s of SPAWNS){let md=99;remotes.forEach(r=>{if(!r.dead)md=Math.min(md,Math.hypot(r.g.position.x-s[0],r.g.position.z-s[1]))});md+=Math.random()*6;if(md>bd){bd=md;best=s}}return best}
