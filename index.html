@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>네온 아레나 FPS</title>
 <meta name="claude:search" content="브라우저에서 바로 하는 1인칭 슈팅 게임. 권총, 기관단총, 산탄총, 소총, 저격총을 바꿔 들고 질주, 앉기, 슬라이딩으로 움직이며 수류탄과 섬광탄을 던지며 밀려오는 적 드론 웨이브를 쏘아 맞춰 살아남거나, 같은 방에 모인 사람들과 데스매치를 벌입니다. 해질녘 사막 요새 같은 아레나에 네온 조명과 엄폐물이 있는 3D 장면입니다. FPS, 웨이브 서바이벌, 아레나 슈터.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:"BusanDandi";src:url(fonts/dandi_M.woff2) format("woff2");font-weight:400 600;font-display:swap}
+@font-face{font-family:"BusanDandi";src:url(fonts/dandi_B.woff2) format("woff2");font-weight:700 900;font-display:swap}
 :root{color-scheme:dark;--acc:#ff4f6d;--ink:#fff3e6}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;overflow:hidden;background:#1a0f1f;color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif}
+html,body{margin:0;height:100%;overflow:hidden;background:#1a0f1f;color:var(--ink);font:16px/1.5 "BusanDandi",serif}
 canvas{display:block}
 #hud{position:fixed;inset:0;pointer-events:none}
 #cross{position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%)}
@@ -18,18 +18,18 @@ canvas{display:block}
 #cross::before{left:12px;top:0;width:2px;height:26px}
 #cross::after{top:12px;left:0;height:2px;width:26px}
 #hit{position:absolute;left:50%;top:50%;width:40px;height:40px;transform:translate(-50%,-50%) rotate(45deg);border:2px solid var(--acc);opacity:0;transition:opacity .15s}
-.bar{position:absolute;bottom:22px;display:flex;flex-direction:column;gap:4px;font:22px "Black Ops One",sans-serif;text-shadow:0 2px 8px #000}
+.bar{position:absolute;bottom:22px;display:flex;flex-direction:column;gap:4px;font:22px "BusanDandi",serif;text-shadow:0 2px 8px #000;font-weight:700}
 #left{left:24px}#right{right:24px;text-align:right}
 .meter{width:220px;height:10px;background:#0006;border:1px solid #fff4}
 .meter i{display:block;height:100%;background:linear-gradient(90deg,#ff2e55,#ffb347)}
-#top{position:absolute;top:16px;left:0;right:0;text-align:center;font:24px "Black Ops One",sans-serif;text-shadow:0 2px 8px #000}
-#msg{position:absolute;top:30%;left:0;right:0;text-align:center;font:40px "Black Ops One",sans-serif;color:#ffb347;opacity:0;transition:opacity .4s;text-shadow:0 0 18px #ff2e55}
+#top{position:absolute;top:16px;left:0;right:0;text-align:center;font:24px "BusanDandi",serif;text-shadow:0 2px 8px #000;font-weight:700}
+#msg{position:absolute;top:30%;left:0;right:0;text-align:center;font:40px "BusanDandi",serif;color:#ffb347;opacity:0;transition:opacity .4s;text-shadow:0 0 18px #ff2e55;font-weight:700}
 #dmg{position:absolute;inset:0;background:radial-gradient(transparent 50%,#ff002a88);opacity:0;transition:opacity .25s}
 #menu{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#1a0f1fcc,#3a1430ee)}
 #menu div{max-width:520px;padding:24px;text-align:center}
-#menu h1{margin:0 0 6px;font:52px/1.05 "Black Ops One",sans-serif;color:#ffb347;text-shadow:0 0 24px #ff2e55}
+#menu h1{margin:0 0 6px;font:52px/1.05 "BusanDandi",serif;color:#ffb347;text-shadow:0 0 24px #ff2e55;font-weight:700}
 #menu p{margin:8px 0;color:#f3d9e0}
-#menu button{margin-top:18px;min-height:52px;padding:0 34px;font:22px "Black Ops One",sans-serif;color:#1a0f1f;background:#ffb347;border:0;border-radius:6px;cursor:pointer;box-shadow:0 0 24px #ff2e5588}
+#menu button{margin-top:18px;min-height:52px;padding:0 34px;font:22px "BusanDandi",serif;color:#1a0f1f;background:#ffb347;border:0;border-radius:6px;cursor:pointer;box-shadow:0 0 24px #ff2e5588;font-weight:700}
 #menu button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 kbd{display:inline-block;padding:0 7px;border:1px solid #fff6;border-radius:4px;font:14px monospace}
 #keys{font-size:15px}
@@ -40,16 +40,16 @@ kbd{display:inline-block;padding:0 7px;border:1px solid #fff6;border-radius:4px;
 #guns{position:absolute;right:24px;bottom:96px;display:flex;flex-direction:column;gap:3px;align-items:flex-end;font-size:14px}
 #guns span{padding:1px 8px;background:#0005;border-radius:3px;opacity:.6}
 #guns span.on{opacity:1;background:#ff4f6dcc}
-#mptop{position:absolute;top:16px;left:0;right:0;text-align:center;font:18px "Noto Sans KR",sans-serif;font-weight:700;text-shadow:0 2px 8px #000;display:none}
+#mptop{position:absolute;top:16px;left:0;right:0;text-align:center;font:18px "BusanDandi",serif;font-weight:700;text-shadow:0 2px 8px #000;display:none}
 #feed{position:absolute;top:56px;right:20px;display:flex;flex-direction:column;gap:4px;align-items:flex-end;font-size:14px}
 #feed div{padding:2px 10px;background:#0008;border-left:3px solid var(--acc);border-radius:3px}
 #board{position:absolute;left:50%;top:18%;transform:translateX(-50%);min-width:300px;padding:14px 18px;background:#140a18e6;border:1px solid #fff3;border-radius:8px;display:none}
-#board h3{margin:0 0 8px;font:22px "Black Ops One",sans-serif;color:#ffb347}#board table{width:100%;border-collapse:collapse}#board td,#board th{padding:4px 8px;text-align:start}#board td+td,#board th+th{text-align:end}
-#deadmsg{position:absolute;top:40%;left:0;right:0;text-align:center;display:none;text-shadow:0 2px 10px #000}#deadby{font:32px "Black Ops One","Noto Sans KR",sans-serif;color:#ff4f6d}
+#board h3{margin:0 0 8px;font:22px "BusanDandi",serif;color:#ffb347;font-weight:700}#board table{width:100%;border-collapse:collapse}#board td,#board th{padding:4px 8px;text-align:start}#board td+td,#board th+th{text-align:end}
+#deadmsg{position:absolute;top:40%;left:0;right:0;text-align:center;display:none;text-shadow:0 2px 10px #000}#deadby{font:32px "BusanDandi",serif;color:#ff4f6d;font-weight:700}
 #stance{position:absolute;left:24px;bottom:120px;font-size:13px;opacity:.85;text-shadow:0 2px 6px #000}
 #mpbox{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
 #mpbox label{display:flex;flex-direction:column;align-items:flex-start;font-size:13px;gap:3px}
-#mpbox input{width:160px;min-height:44px;padding:0 10px;font:16px "Noto Sans KR",sans-serif;color:#fff;background:#0006;border:1px solid #fff5;border-radius:6px}
+#mpbox input{width:160px;min-height:44px;padding:0 10px;font:16px "BusanDandi",serif;color:#fff;background:#0006;border:1px solid #fff5;border-radius:6px}
 #mpbox input:focus-visible{outline:2px solid #ffb347}
 #btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 #menu button#mp{background:#4fd1ff;box-shadow:0 0 24px #4fd1ff66}
@@ -560,6 +560,7 @@ const myColor=PCOL[Math.floor(Math.random()*PCOL.length)];
 let myName='';try{myName=localStorage.getItem('neonFpsName')||''}catch(e){}
 if(!myName)myName='플레이어'+Math.floor(Math.random()*900+100);
 $('nm').value=myName;
+try{document.fonts.load('700 30px "BusanDandi"')}catch(e){}
 // Outside claude.ai there is no room capability: fall back to PeerJS (browser-to-browser, star around a host)
 function peerRoomNS(){
  return {join:name=>new Promise((res,rej)=>{
@@ -617,7 +618,7 @@ function usePeerJS(){
 (function getRoom(n){if(window.claude&&window.claude.use){window.claude.use('room').then(r=>{roomNS=r;$('mpst').textContent=r?'같은 방 코드를 넣은 사람끼리 만납니다.':'이 화면에서는 멀티플레이를 쓸 수 없습니다.'},()=>{$('mpst').textContent='멀티플레이에 연결하지 못했습니다.'})}else if(n<6)setTimeout(()=>getRoom(n+1),500);else usePeerJS()})(0);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 function feed(t){const d=document.createElement('div');d.textContent=t;const f=$('feed');f.prepend(d);setTimeout(()=>d.remove(),5000);while(f.children.length>5)f.lastChild.remove()}
-function nameTex(name,col){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.font='bold 30px "Noto Sans KR",sans-serif';g.textAlign='center';const w=Math.min(250,g.measureText(name).width+24);g.fillStyle='rgba(0,0,0,.5)';g.fillRect(128-w/2,8,w,46);g.fillStyle='#'+col.toString(16).padStart(6,'0');g.fillText(name,128,42);return new THREE.CanvasTexture(c)}
+function nameTex(name,col){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.font='700 30px "BusanDandi",serif';g.textAlign='center';const w=Math.min(250,g.measureText(name).width+24);g.fillStyle='rgba(0,0,0,.5)';g.fillRect(128-w/2,8,w,46);g.fillStyle='#'+col.toString(16).padStart(6,'0');g.fillText(name,128,42);return new THREE.CanvasTexture(c)}
 function makeAvatar(col,name){
  const g=new THREE.Group();scene.add(g);
  const suit=new THREE.MeshStandardMaterial({color:0x2b2e35,roughness:.75}),armor=new THREE.MeshStandardMaterial({color:0x4a4f58,roughness:.5,metalness:.4}),glow=new THREE.MeshBasicMaterial({color:col});
@@ -693,7 +694,7 @@ async function startMP(){
 async function startSolo(){if(MP){try{await MP.leave()}catch(e){}MP=null;wired=null;clearRemotes()}mode='solo';begin()}
 
 // input
-addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyR')reload();if(/^Digit[1-5]$/.test(e.code)&&st.throwT<0)equip(+e.code[5]-1);if(e.code==='KeyG')startThrow('g');if(e.code==='KeyF')startThrow('f');if(e.code==='Tab'){e.preventDefault();showBoard(true)}if(e.code==='KeyC'&&!e.repeat&&st.sprint&&st.onGround&&st.alive&&st.slide<=0){st.slide=.85;st.slideSp=14;st.slideDir.set(-Math.sin(st.yaw),0,-Math.cos(st.yaw));st.sprint=false;snd(140,.5,'sawtooth',.06,50)}if(e.code==='Space'&&st.onGround&&st.alive){st.vy=6.5;st.onGround=false;if(st.slide>0){st.jb.copy(st.slideDir).multiplyScalar(st.slideSp*.6);st.slide=0}}});
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyR')reload();if(/^Digit[1-5]$/.test(e.code)&&st.throwT<0)equip(+e.code[5]-1);if(e.code==='KeyG')startThrow('g');if(e.code==='KeyF')startThrow('f');if(e.code==='Tab'){e.preventDefault();showBoard(true)}if(e.code==='KeyC'&&!e.repeat&&st.sprint&&st.onGround&&st.alive&&st.slide<=0){st.slide=.85;st.slideSp=18;st.slideDir.set(-Math.sin(st.yaw),0,-Math.cos(st.yaw));st.sprint=false;snd(140,.5,'sawtooth',.06,50)}if(e.code==='Space'&&st.onGround&&st.alive){st.vy=6.5;st.onGround=false;if(st.slide>0){st.jb.copy(st.slideDir).multiplyScalar(st.slideSp*.6);st.slide=0}}});
 addEventListener('keyup',e=>{keys[e.code]=false;if((e.code==='KeyG'&&st.throwKind==='g')||(e.code==='KeyF'&&st.throwKind==='f'))st.holding=false;if(e.code==='Tab')showBoard(false)});
 let mouseDown=false,mouseR=false;
 addEventListener('contextmenu',e=>e.preventDefault());
@@ -724,14 +725,14 @@ function tick(){
   fwd.set(-Math.sin(st.yaw),0,-Math.cos(st.yaw));right.set(-fwd.z,0,fwd.x);
   st.crouch=!!keys.KeyC&&st.slide<=0&&st.onGround;
   st.sprint=!!keys.ShiftLeft&&!!keys.KeyW&&!keys.KeyS&&!st.aim&&!mouseDown&&st.slide<=0&&!st.crouch;
-  const sp=st.sprint?9.5:st.crouch?2.8:st.aim?3.6:5.5;
+  const sp=st.sprint?12.5:st.crouch?3.8:st.aim?4.8:7.5;
   const mv=new THREE.Vector3();
   if(keys.KeyW)mv.add(fwd);if(keys.KeyS)mv.sub(fwd);if(keys.KeyD)mv.add(right);if(keys.KeyA)mv.sub(right);
   st.moving=mv.lengthSq()>0;
   if(st.slide>0){
-   st.slide-=dt;st.slideSp=Math.max(2.5,st.slideSp-dt*13);
+   st.slide-=dt;st.slideSp=Math.max(3.5,st.slideSp-dt*16);
    mv.copy(st.slideDir).multiplyScalar(st.slideSp*dt);st.bob+=dt*2;
-  }else if(st.moving){mv.normalize().multiplyScalar(sp*dt);st.bob+=dt*sp*1.6}
+  }else if(st.moving){mv.normalize().multiplyScalar(sp*dt);st.bob+=dt*(4+sp*.9)}
   if(!st.onGround)mv.addScaledVector(st.jb,dt);
   const nx=pos.clone();nx.x+=mv.x;if(!collide(nx))pos.x=nx.x;else st.slideSp*=.5;
   const nz=pos.clone();nz.z+=mv.z;if(!collide(nz))pos.z=nz.z;else st.slideSp*=.5;
