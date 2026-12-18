@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>네온 아레나 FPS</title>
 <meta name="claude:search" content="브라우저에서 바로 하는 1인칭 슈팅 게임. 권총, 기관단총, 산탄총, 소총, 저격총을 바꿔 들고 질주, 앉기, 슬라이딩으로 움직이며 수류탄과 섬광탄을 던지며 밀려오는 적 드론 웨이브를 쏘아 맞춰 살아남거나, 같은 방에 모인 사람들과 데스매치를 벌입니다. 해질녘 사막 요새 같은 아레나에 네온 조명과 엄폐물이 있는 3D 장면입니다. FPS, 웨이브 서바이벌, 아레나 슈터.">
 <style>
@@ -55,6 +55,26 @@ kbd{display:inline-block;padding:0 7px;border:1px solid #fff6;border-radius:4px;
 #menu button#mp{background:#4fd1ff;box-shadow:0 0 24px #4fd1ff66}
 #mpst{min-height:1.5em;font-size:14px;color:#ffd9a0}
 #nades{position:absolute;left:24px;bottom:96px;font-size:15px;text-shadow:0 2px 6px #000}
+#touch{position:fixed;inset:0;display:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#tpad{position:absolute;inset:0}
+#joy{position:absolute;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;border:2px solid #fff5;background:#0003;display:none;pointer-events:none}
+#joy i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:#fff6}
+#joy.run{border-color:#ffb347}#joy.run i{background:#ffb347cc}
+.tb{position:absolute;width:58px;height:58px;padding:0;border-radius:50%;border:2px solid #fff6;background:#0006;color:#fff;font:700 13px "BusanDandi",serif;touch-action:none;-webkit-tap-highlight-color:transparent}
+.tb.on,.tb.dn{background:#ff4f6dcc;border-color:#fff}
+#tfire{width:88px;height:88px;right:26px;bottom:30px;background:#ff4f6d88;font-size:17px}
+#taim{right:124px;bottom:22px}#trel{right:194px;bottom:22px}#tcro{right:118px;bottom:96px}#tswp{right:188px;bottom:92px}
+#tjmp{right:40px;bottom:130px}#tnad{right:40px;bottom:200px}#tfla{right:108px;bottom:168px}
+#tpau{left:12px;top:10px;width:44px;height:44px;border-radius:8px;font-size:15px}
+#trot{position:absolute;inset:0;display:none;place-items:center;background:#1a0f1fee;font:700 20px "BusanDandi",serif;text-align:center;padding:20px}
+@media (orientation:portrait){#trot{display:grid}}
+#menu{overflow-y:auto}
+@media (max-height:520px){#menu{place-items:start center}#menu div{padding:12px 20px}#menu h1{font-size:34px}#menu button{margin-top:8px;min-height:46px}#mpbox{margin-top:6px}#menu p{margin:5px 0}}
+body.touch #left{top:8px;bottom:auto;left:66px;font-size:14px;gap:2px;line-height:1.2}body.touch .meter{width:150px;height:8px}
+body.touch #right{top:6px;bottom:auto;right:12px;font-size:18px;line-height:1.15}
+body.touch #guns{top:60px;bottom:auto;right:12px;flex-direction:row;pointer-events:auto;gap:4px}body.touch #guns span{padding:6px 9px;font-size:13px}
+body.touch #feed{top:100px;right:auto;left:50%;transform:translateX(-50%);align-items:center}
+body.touch #nades{top:62px;bottom:auto;left:14px;font-size:13px}body.touch #stance{top:82px;bottom:auto;left:14px}
 </style>
 </head>
 <body>
@@ -65,6 +85,11 @@ kbd{display:inline-block;padding:0 7px;border:1px solid #fff6;border-radius:4px;
   <div class="bar" id="left">체력 <span id="hpn">100</span><div class="meter"><i id="hp" style="width:100%"></i></div></div>
   <div class="bar" id="right"><span id="wname" style="font-size:16px"></span><span><span id="ammo">30</span> / <span id="mag">30</span></span><span id="rl" style="font-size:15px"></span></div>
 </div>
+<div id="touch"><div id="tpad"></div><div id="joy"><i></i></div>
+  <button class="tb" id="tfire" data-a="fire">발사</button><button class="tb" id="taim" data-a="aim">조준</button><button class="tb" id="trel" data-a="rel">장전</button>
+  <button class="tb" id="tcro" data-a="cro">앉기</button><button class="tb" id="tswp" data-a="swp">무기</button><button class="tb" id="tjmp" data-a="jmp">점프</button>
+  <button class="tb" id="tnad" data-a="g">수류탄</button><button class="tb" id="tfla" data-a="f">섬광</button><button class="tb" id="tpau" data-a="pau" aria-label="일시정지">II</button>
+  <div id="trot">화면을 가로로 돌려 주세요</div></div>
 <div id="menu"><div>
   <h1>네온 아레나</h1>
   <p id="sub">해질녘 요새에서 드론 떼를 막아내거나, 같은 방 코드로 모인 사람들과 데스매치를 벌이세요.</p>
@@ -77,6 +102,11 @@ kbd{display:inline-block;padding:0 7px;border:1px solid #fff6;border-radius:4px;
 <script>
 {
 const $=id=>document.getElementById(id);
+// touch devices play without pointer lock, through on-screen controls
+const TOUCH=matchMedia('(pointer:coarse)').matches||(navigator.maxTouchPoints>0&&!matchMedia('(pointer:fine)').matches);
+let touchOn=false;const TC={jx:0,jy:0,crouch:false};
+const locked=()=>TOUCH?touchOn:!!document.pointerLockElement;
+if(TOUCH){document.body.classList.add('touch');const k=$('keys');if(k)k.innerHTML='왼쪽 화면 드래그: 이동 (끝까지 밀면 질주) · 오른쪽 화면 드래그: 시점 · <b>발사</b> 버튼은 누른 채 끌면 조준도 됩니다 · 질주 중 <b>앉기</b>: 슬라이딩 · 오른쪽 위 무기 목록을 눌러 바로 교체 · 수류탄·섬광은 누르고 있으면 쿠킹'}
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.setSize(innerWidth,innerHeight);
@@ -536,7 +566,7 @@ const FUSE={g:2.6,f:1.6};
 let hand=null;
 const pinObj=new THREE.Group();{B(pinObj,.03,.003,.003,NM.steel,.02,0,0);const r=new THREE.Mesh(new THREE.TorusGeometry(.015,.0022,6,20),NM.steel);r.rotation.y=Math.PI/2;pinObj.add(r)}pinObj.visible=false;cam.add(pinObj);
 function startThrow(kind){
- if(st.throwT>=0||!st.alive||st.dead||!document.pointerLockElement)return;
+ if(st.throwT>=0||!st.alive||st.dead||!locked())return;
  if(kind==='g'?st.gren<=0:st.flashb<=0)return;
  kind==='g'?st.gren--:st.flashb--;updNades();
  st.reloading=0;st.shellLoading=false;$('rl').textContent='';st.aim=false;
@@ -781,7 +811,7 @@ function respawn(){
  W.forEach(w=>w.ammo=w.mag);updNades();updHp();$('ammo').textContent=cur().ammo;$('deadmsg').style.display='none';publish(true);
 }
 function clearRemotes(){remotes.forEach(r=>scene.remove(r.g));remotes.clear()}
-function lockPointer(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}try{const p=renderer.domElement.requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch(e){}}
+function lockPointer(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}if(TOUCH){touchOn=true;try{const f=document.documentElement.requestFullscreen?.({navigationUI:'hide'});f&&f.then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{})}catch(e){}return}try{const p=renderer.domElement.requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch(e){}}
 function begin(){reset();$('menu').style.display='none';updTop()}
 async function startMP(){
  myName=($('nm').value.trim()||myName).slice(0,16);try{localStorage.setItem('neonFpsName',myName)}catch(e){}
@@ -796,7 +826,9 @@ async function startMP(){
 async function startSolo(){if(MP){try{await MP.leave()}catch(e){}MP=null;wired=null;clearRemotes()}mode='solo';begin()}
 
 // input
-addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyR')reload();if(/^Digit[1-5]$/.test(e.code)&&st.throwT<0)equip(+e.code[5]-1);if(e.code==='KeyG')startThrow('g');if(e.code==='KeyF')startThrow('f');if(e.code==='Tab'){e.preventDefault();showBoard(true)}if(e.code==='KeyC'&&!e.repeat&&st.sprint&&st.onGround&&st.alive&&st.slide<=0){st.slide=.85;st.slideSp=18;st.slideDir.set(-Math.sin(st.yaw),0,-Math.cos(st.yaw));st.sprint=false;snd(140,.5,'sawtooth',.06,50)}if(e.code==='Space'&&st.onGround&&st.alive){st.vy=6.5;st.onGround=false;if(st.slide>0){st.jb.copy(st.slideDir).multiplyScalar(st.slideSp*.6);st.slide=0}}});
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyR')reload();if(/^Digit[1-5]$/.test(e.code)&&st.throwT<0)equip(+e.code[5]-1);if(e.code==='KeyG')startThrow('g');if(e.code==='KeyF')startThrow('f');if(e.code==='Tab'){e.preventDefault();showBoard(true)}if(e.code==='KeyC'&&!e.repeat)doSlide();if(e.code==='Space')doJump()});
+function doSlide(){if(st.sprint&&st.onGround&&st.alive&&st.slide<=0){st.slide=.85;st.slideSp=18;st.slideDir.set(-Math.sin(st.yaw),0,-Math.cos(st.yaw));st.sprint=false;snd(140,.5,'sawtooth',.06,50);return true}return false}
+function doJump(){if(st.onGround&&st.alive){st.vy=6.5;st.onGround=false;if(st.slide>0){st.jb.copy(st.slideDir).multiplyScalar(st.slideSp*.6);st.slide=0}}}
 addEventListener('keyup',e=>{keys[e.code]=false;if((e.code==='KeyG'&&st.throwKind==='g')||(e.code==='KeyF'&&st.throwKind==='f'))st.holding=false;if(e.code==='Tab')showBoard(false)});
 let mouseDown=false,mouseR=false;
 addEventListener('contextmenu',e=>e.preventDefault());
@@ -808,12 +840,43 @@ addEventListener('mousemove',e=>{
  st.swx+=e.movementX;st.swy+=e.movementY;const sens=.0022*(st.aim?(cur().scope?.25:.7):1);st.yaw-=e.movementX*sens;st.pitch-=e.movementY*sens;
  st.pitch=Math.max(-1.5,Math.min(1.5,st.pitch));
 });
-document.addEventListener('pointerlockchange',()=>{
- if(!document.pointerLockElement&&st.alive&&$('menu').style.display==='none'){$('menu').style.display='grid';$('menu').querySelector('h1').textContent='일시정지';$('sub').textContent=mode==='mp'?'게임은 계속 진행 중입니다. 빨리 돌아가세요!':'계속하려면 버튼을 누르세요.';$('resume').style.display='';$('start').textContent='혼자 하기 (새로)'}
-});
+function showPause(){if(st.alive&&$('menu').style.display==='none'){$('menu').style.display='grid';$('menu').querySelector('h1').textContent='일시정지';$('sub').textContent=mode==='mp'?'게임은 계속 진행 중입니다. 빨리 돌아가세요!':'계속하려면 버튼을 누르세요.';$('resume').style.display='';$('start').textContent='혼자 하기 (새로)'}}
+document.addEventListener('pointerlockchange',()=>{if(!TOUCH&&!document.pointerLockElement)showPause()});
 $('resume').addEventListener('click',()=>{lockPointer();$('menu').style.display='none'});
 $('start').addEventListener('click',()=>{lockPointer();startSolo()});
 $('mp').addEventListener('click',()=>{lockPointer();startMP()});
+
+// on-screen controls
+if(TOUCH){
+ const joy=$('joy'),knob=joy.firstChild;let jId=null,jx0=0,jy0=0;const looks=new Map();
+ const look=(id,x,y)=>{const o=looks.get(id);if(!o)return;const dx=x-o.x,dy=y-o.y;o.x=x;o.y=y;if(!locked()||!st.alive)return;
+  const sens=.0052*(st.aim?(cur().scope?.25:.6):1);st.swx+=dx*1.4;st.swy+=dy*1.4;st.yaw-=dx*sens;st.pitch=Math.max(-1.5,Math.min(1.5,st.pitch-dy*sens))};
+ const pad=$('tpad');
+ pad.addEventListener('pointerdown',e=>{e.preventDefault();pad.setPointerCapture(e.pointerId);
+  if(e.clientX<innerWidth*.42&&jId===null){jId=e.pointerId;jx0=e.clientX;jy0=e.clientY;joy.style.left=jx0+'px';joy.style.top=jy0+'px';joy.style.display='block';knob.style.transform=''}
+  else looks.set(e.pointerId,{x:e.clientX,y:e.clientY})});
+ pad.addEventListener('pointermove',e=>{if(e.pointerId===jId){let dx=e.clientX-jx0,dy=e.clientY-jy0;const d=Math.hypot(dx,dy),m=56;if(d>m){dx*=m/d;dy*=m/d}TC.jx=dx/m;TC.jy=dy/m;knob.style.transform=`translate(${dx}px,${dy}px)`;joy.classList.toggle('run',TC.jy<-.88)}else look(e.pointerId,e.clientX,e.clientY)});
+ const up=e=>{if(e.pointerId===jId){jId=null;TC.jx=TC.jy=0;joy.style.display='none';joy.classList.remove('run')}looks.delete(e.pointerId)};
+ pad.addEventListener('pointerup',up);pad.addEventListener('pointercancel',up);
+ const act={
+  fire:[()=>{mouseDown=true;shoot()},()=>{mouseDown=false}],
+  aim:[()=>{mouseR=!mouseR;st.aim=mouseR}],
+  rel:[()=>reload()],
+  cro:[()=>{if(!doSlide())TC.crouch=!TC.crouch}],
+  swp:[()=>{if(st.alive&&st.throwT<0)equip((wi+1)%5)}],
+  jmp:[()=>doJump()],
+  g:[()=>startThrow('g'),()=>{if(st.throwKind==='g')st.holding=false}],
+  f:[()=>startThrow('f'),()=>{if(st.throwKind==='f')st.holding=false}],
+  pau:[()=>{touchOn=false;mouseDown=false;showPause()}]};
+ document.querySelectorAll('#touch .tb').forEach(b=>{const a=act[b.dataset.a];
+  b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();b.setPointerCapture(e.pointerId);b.classList.add('dn');a[0]();if(b.dataset.a==='fire')looks.set(e.pointerId,{x:e.clientX,y:e.clientY})});
+  b.addEventListener('pointermove',e=>look(e.pointerId,e.clientX,e.clientY));
+  const end=e=>{b.classList.remove('dn');looks.delete(e.pointerId);a[1]&&a[1]()};b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);
+  b.addEventListener('contextmenu',e=>e.preventDefault())});
+ $('guns').addEventListener('pointerdown',e=>{const sp=e.target.closest('span');if(!sp||!locked()||st.throwT>=0)return;const i=[...$('guns').children].indexOf(sp);if(i>=0)equip(i)});
+ let shown=null;setInterval(()=>{const v=locked()&&$('menu').style.display==='none';if(v!==shown){shown=v;$('touch').style.display=v?'block':'none';if(!v){mouseDown=false;TC.jx=TC.jy=0;jId=null;joy.style.display='none';looks.clear()}}
+  $('taim').classList.toggle('on',st.aim);$('tcro').classList.toggle('on',TC.crouch)},100);
+}
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 
 // loop
@@ -821,15 +884,15 @@ const clock=new THREE.Clock();
 const fwd=new THREE.Vector3(),right=new THREE.Vector3();
 function tick(){
  const dt=Math.min(clock.getDelta(),.05);
- const playing=st.alive&&document.pointerLockElement&&!st.dead;
+ const playing=st.alive&&locked()&&!st.dead;
  if(playing){
   // move
   fwd.set(-Math.sin(st.yaw),0,-Math.cos(st.yaw));right.set(-fwd.z,0,fwd.x);
-  st.crouch=!!keys.KeyC&&st.slide<=0&&st.onGround;
-  st.sprint=!!keys.ShiftLeft&&!!keys.KeyW&&!keys.KeyS&&!st.aim&&!mouseDown&&st.slide<=0&&!st.crouch;
+  st.crouch=(!!keys.KeyC||TC.crouch)&&st.slide<=0&&st.onGround;
+  st.sprint=((!!keys.ShiftLeft&&!!keys.KeyW&&!keys.KeyS)||TC.jy<-.88)&&!st.aim&&!mouseDown&&st.slide<=0&&!st.crouch;
   const sp=st.sprint?12.5:st.crouch?3.8:st.aim?4.8:7.5;
   const mv=new THREE.Vector3();
-  if(keys.KeyW)mv.add(fwd);if(keys.KeyS)mv.sub(fwd);if(keys.KeyD)mv.add(right);if(keys.KeyA)mv.sub(right);
+  if(keys.KeyW)mv.add(fwd);if(keys.KeyS)mv.sub(fwd);if(keys.KeyD)mv.add(right);if(keys.KeyA)mv.sub(right);if(Math.hypot(TC.jx,TC.jy)>.15)mv.addScaledVector(fwd,-TC.jy).addScaledVector(right,TC.jx);
   st.moving=mv.lengthSq()>0;
   if(st.slide>0){
    st.slide-=dt;st.slideSp=Math.max(3.5,st.slideSp-dt*16);
